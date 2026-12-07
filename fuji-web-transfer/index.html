@@ -110,6 +110,7 @@
   .count { font-size: 12.5px; color: var(--dim); margin-left: auto; font-variant-numeric: tabular-nums; }
 
   main { flex: 1; overflow-y: auto; padding: 16px 18px 28px; }
+  main[hidden], .toolbar[hidden] { display: none; }
 
   .empty {
     max-width: 560px;
@@ -443,6 +444,127 @@
     border-radius: 4px;
     padding: 1px 4px;
   }
+  /* ---------- 配方视图 ---------- */
+  .recipe {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 14px 18px 0;
+    gap: 10px;
+  }
+  .recipe[hidden] { display: none; }
+  .rhead { display: flex; align-items: baseline; gap: 10px; }
+  .rhead b { font-size: 15px; }
+  .hint { color: var(--dim); font-size: 12px; }
+
+  .slotchips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .slot {
+    font: inherit;
+    font-size: 12px;
+    padding: 6px 13px;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: var(--panel);
+    color: var(--text);
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .slot small { display: block; font-size: 9px; color: var(--dim); margin-top: 1px; }
+  .slot.on { background: var(--accent); border-color: var(--accent); color: #fff; }
+  .slot.on small { color: rgba(255,255,255,.8); }
+  .slot.dead { opacity: .5; }
+
+  .phead { display: flex; align-items: baseline; gap: 10px; margin-top: 2px; }
+  .phead b { font-size: 13px; }
+
+  .plist {
+    flex: 1;
+    min-height: 0;
+    overflow: auto;
+    border-top: 1px solid var(--line);
+  }
+  .prow {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    padding: 11px 2px;
+    border-bottom: 1px solid var(--line);
+    font-size: 12.5px;
+  }
+  .prow span:first-child { color: var(--dim); }
+  .prow span:last-child { font-weight: 500; text-align: right; }
+
+  .recipebar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0 14px;
+    border-top: 1px solid var(--line);
+  }
+  .recipebar .spacer { flex: 1; }
+
+  /* ---------- 导入面板 ---------- */
+  .modal {
+    position: fixed;
+    inset: 0;
+    z-index: 120;
+    background: rgba(0,0,0,.42);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+  .modal[hidden] { display: none; }
+  .modalbox {
+    width: min(560px, 100%);
+    max-height: 88vh;
+    overflow: auto;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 20px;
+    box-shadow: 0 24px 60px rgba(0,0,0,.28);
+  }
+  .modalbox h3 { margin: 0 0 4px; font-size: 15px; }
+  .modalbox p.hint { margin: 0 0 12px; }
+  #importText {
+    width: 100%;
+    height: 132px;
+    resize: vertical;
+    font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--text);
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 10px 12px;
+    box-sizing: border-box;
+  }
+  .mrow { display: flex; align-items: center; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
+  .preview {
+    margin-top: 10px;
+    max-height: 168px;
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 4px 12px;
+  }
+  .preview:empty { display: none; }
+  .pvrow {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 5px 0;
+    font-size: 11.5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .pvrow:last-child { border-bottom: 0; }
+  .pvrow span:first-child { color: var(--dim); }
+  .warntext { color: var(--err); font-size: 11.5px; margin-top: 8px; }
+  .warntext:empty { display: none; }
+  .wide { width: 100%; margin-top: 12px; }
+
   @media (max-width: 560px) {
     header, .toolbar { padding-left: 12px; padding-right: 12px; gap: 8px; }
     main { padding: 12px; }
@@ -463,7 +585,7 @@
   <button class="ghost" id="btnDisconnect" disabled>断开</button>
 </header>
 
-<div class="toolbar">
+<div class="toolbar" id="toolbar">
   <select id="selStorage" disabled title="存储卡">
     <option>未连接</option>
   </select>
@@ -472,6 +594,14 @@
     <option value="image">仅照片</option>
     <option value="raw">仅 RAW</option>
     <option value="video">仅视频</option>
+  </select>
+  <select id="selSort" disabled title="排序">
+    <option value="time-desc">时间 ↓</option>
+    <option value="time-asc">时间 ↑</option>
+    <option value="size-desc">大小 ↓</option>
+    <option value="size-asc">大小 ↑</option>
+    <option value="name-asc">名称 A→Z</option>
+    <option value="name-desc">名称 Z→A</option>
   </select>
   <div class="sep"></div>
   <button id="btnAll" disabled>全选</button>
@@ -485,7 +615,7 @@
     <h2>把相机接到这台设备上</h2>
     <p>浏览器通过 WebUSB 直接与相机通信，照片不经任何服务器。</p>
     <ol class="steps">
-      <li>相机菜单 <b>网络/USB 设置 → 连接模式</b> 选 <b>USB RAW CONV./BACKUP RESTORE</b></li>
+      <li>相机菜单 <b>网络/USB 设置 → 连接模式</b> 选 <b>USB CARD READER</b>（传图）或 <b>USB RAW CONV./BACKUP RESTORE</b>（读写配方）</li>
       <li>同一菜单下 <b>USB 电源/通讯设置</b> 选 <b>自动</b>（选成"电源开/通讯关"会完全不通）</li>
       <li>用数据线把相机连到电脑，相机开机</li>
       <li>点右上角 <b>连接相机</b>，在弹窗里选中它</li>
@@ -494,6 +624,44 @@
   </div>
   <div class="grid" id="grid" hidden></div>
 </main>
+
+<section class="recipe" id="recipeView" hidden>
+  <div class="rhead">
+    <b id="recipeTitle">自定义设置</b>
+    <span class="hint" id="recipeCount"></span>
+  </div>
+  <div class="slotchips" id="slotChips"></div>
+  <div class="phead">
+    <b id="slotName">—</b>
+    <span class="hint" id="slotMeta"></span>
+  </div>
+  <div class="plist" id="paramList"></div>
+  <div class="recipebar">
+    <button class="primary" id="btnImport">导入配方</button>
+    <span class="spacer"></span>
+    <button id="btnRestore" disabled>还原</button>
+  </div>
+</section>
+
+<div class="modal" id="importModal" hidden>
+  <div class="modalbox">
+    <h3>粘贴配方文案</h3>
+    <p class="hint">识别「参数：值」格式，后面的风格描述会自动忽略</p>
+    <textarea id="importText" spellcheck="false" placeholder="胶片模拟：ETERNA BLEACH BYPASS&#10;白平衡：5200K  R+1 B+1&#10;色彩效果：关&#10;色彩：+1&#10;色调曲线：H-1.5  S-1&#10;动态范围：DR400&#10;彩色fx蓝色：弱&#10;锐度：0"></textarea>
+    <div class="mrow">
+      <button class="primary" id="btnParse">识别</button>
+      <span class="hint" id="parseInfo"></span>
+    </div>
+    <div class="preview" id="parsePreview"></div>
+    <div class="warntext" id="parseWarn"></div>
+    <div class="mrow">
+      <span class="hint">写入到</span>
+      <div class="slotchips" id="targetChips"></div>
+    </div>
+    <button class="primary wide" id="btnWrite" disabled>覆盖写入</button>
+    <div class="warntext" id="writeMsg"></div>
+  </div>
+</div>
 
 <div class="logbox" id="logBox">
   <div class="logbar">
@@ -552,6 +720,8 @@ const OP = {
   GetObject:         0x1009,
   GetThumb:          0x100A,
   GetPartialObject:  0x101B,
+  GetDevicePropValue: 0x1015,
+  SetDevicePropValue: 0x1016,
 };
 const RESP = {
   0x2001: 'OK', 0x2002: 'GeneralError', 0x2003: 'SessionNotOpen',
@@ -1155,6 +1325,503 @@ class FujiSession {
     if (code !== 0x2001) throw new Error('GetObject 失败：' + (RESP[code] || code));
     return data;
   }
+
+  /* ---------- 连接模式判别 ---------- */
+
+  // CARD READER 报 25 项操作且带 0x101B；RAW CONV. 报 20 项且没有。
+  detectMode() {
+    const canPartial = this.operations.includes(OP.GetPartialObject);
+    diag(`模式判别：GetPartialObject ${canPartial ? '支持' : '不支持'}`);
+    return canPartial ? 'files' : 'recipe';
+  }
+
+  /* ---------- 设备属性 ---------- */
+
+  async getPropRaw(id) {
+    const r = await this.call(OP.GetDevicePropValue, [id], 8000);
+    return r.code === 0x2001 ? r.data : null;
+  }
+
+  async getPropU16(id) {
+    const d = await this.getPropRaw(id);
+    if (!d || d.length < 2) return null;
+    return new DataView(d.buffer, d.byteOffset, d.byteLength).getUint16(0, true);
+  }
+
+  async getPropString(id) {
+    const d = await this.getPropRaw(id);
+    if (!d || !d.length) return null;
+    return new Reader(d).str();
+  }
+
+  async setPropRaw(id, bytes) {
+    try {
+      const r = await this.q.run(
+        () => this.link.commandWithData(OP.SetDevicePropValue, [id], bytes, 8000));
+      return r.code === 0x2001;
+    } catch (err) {
+      diag(`写属性 0x${id.toString(16)} 异常：${err.message || err}`);
+      return false;
+    }
+  }
+
+  setPropU16(id, value) { return this.setPropRaw(id, packU16(value)); }
+  setPropString(id, value) { return this.setPropRaw(id, packPtpString(value)); }
+
+  /* ---------- 配方槽位 ---------- */
+
+  async readSlotProps() {
+    const props = [];
+    for (let id = PROP_FIRST; id <= PROP_LAST; id++) {
+      const v = await this.getPropU16(id);
+      if (v === null) continue;
+      props.push({ id, value: v });
+    }
+    return props;
+  }
+
+  async readSlot(slot) {
+    const switched = await this.setPropU16(PROP.Slot, slot);
+    if (!switched) return { slot, name: '', ok: false, props: [] };
+    const name = await this.getPropString(PROP.Name);
+    const props = await this.readSlotProps();
+    return { slot, name: name || '', ok: props.length > 0, props };
+  }
+
+  /**
+   * 扫描 C1–C7。选槽要写 0xD18C，扫完必须还原原槽位。
+   */
+  async scanSlots(onStep) {
+    const out = [];
+    const cur = await this.getPropU16(PROP.Slot);
+    const orig = cur === null ? 1 : cur;
+    diag(`当前槽位 C${orig}，开始扫描 C1–C7`);
+
+    for (let slot = 1; slot <= 7; slot++) {
+      if (onStep) onStep(slot, 7);
+      const switched = await this.setPropU16(PROP.Slot, slot);
+      if (!switched) {
+        diag(`C${slot}：选槽失败，跳过`);
+        out.push({ slot, name: '', ok: false, props: [] });
+        continue;
+      }
+      const name = await this.getPropString(PROP.Name);
+      const props = await this.readSlotProps();
+      out.push({ slot, name: name || '', ok: props.length > 0, props });
+      diag(`C${slot}：「${name || ''}」读到 ${props.length} 项`);
+    }
+
+    await this.setPropU16(PROP.Slot, orig);
+    diag(`已还原槽位 C${orig}`);
+    return out;
+  }
+
+  /**
+   * 写入配方。只写传进来的字段，没提到的参数保持相机原值。
+   * 顺序：备份 → 选槽 → 写名称 → 按序逐项写 → 回读校验。
+   */
+  async writeRecipe(slot, name, props) {
+    const res = { ok: false, error: '', failed: [], mismatch: [], writtenCount: 0, backup: [], backupName: '' };
+
+    if (!await this.setPropU16(PROP.Slot, slot)) {
+      res.error = `无法切换到 C${slot}，相机可能不允许修改自定义设置`;
+      return res;
+    }
+    const oldName = await this.getPropString(PROP.Name);
+    res.backupName = oldName || '';
+    res.backup = await this.readSlotProps();
+    diag(`C${slot} 已备份（${res.backup.length} 项，名称「${res.backupName}」）`);
+
+    if (name) {
+      const ok = await this.setPropString(PROP.Name, name);
+      if (!ok) diag('名称写入被拒，保留原名');
+    }
+
+    let toWrite = sortForWrite(props);
+    if (toWrite.some(p => p.id === PROP.DynamicRange)) {
+      toWrite = sortForWrite(ensureDRPriorityOff(toWrite));
+    }
+
+    for (const p of toWrite) {
+      const ok = await this.setPropU16(p.id, p.value);
+      if (ok) res.writtenCount++;
+      else res.failed.push(propLabel(p.id));
+    }
+
+    for (const p of toWrite) {
+      if (res.failed.includes(propLabel(p.id))) continue;
+      const rb = await this.getPropU16(p.id);
+      if (rb === null) continue;
+      if ((rb & 0xFFFF) !== (p.value & 0xFFFF)) {
+        res.mismatch.push(`${propLabel(p.id)}（写 ${p.value} 读 ${rb}）`);
+      }
+    }
+
+    res.ok = res.failed.length === 0 && res.mismatch.length === 0;
+    if (!res.ok) {
+      res.error = res.failed.length
+        ? `有 ${res.failed.length} 项被相机拒绝`
+        : `有 ${res.mismatch.length} 项回读不一致`;
+      if (res.failed.includes('动态范围')) {
+        res.error += '（DR400 需要 ISO ≥ 800，把相机 ISO 调高再试）';
+      }
+    }
+    diag(`C${slot} 写入完成：成功 ${res.writtenCount}/${toWrite.length}，拒绝 ${res.failed.length}，不一致 ${res.mismatch.length}`);
+    return res;
+  }
+
+  async restoreSlot(slot, backup, name) {
+    if (!await this.setPropU16(PROP.Slot, slot)) return false;
+    if (name) await this.setPropString(PROP.Name, name);
+    let ok = true;
+    for (const p of backup) {
+      if (!await this.setPropU16(p.id, p.value)) ok = false;
+    }
+    diag(`C${slot} 已还原${ok ? '' : '（部分失败）'}`);
+    return ok;
+  }
+}
+
+/* ============================================================
+   配方：属性表、显示映射、文案解析
+   ============================================================ */
+const PROP = {
+  Slot: 0xD18C, Name: 0xD18D,
+  ImageSize: 0xD18E, ImageQuality: 0xD18F, DynamicRange: 0xD190,
+  FilmSim: 0xD192, MonoWC: 0xD193, MonoMG: 0xD194,
+  Grain: 0xD195, ColorChrome: 0xD196, ColorChromeBlue: 0xD197,
+  SmoothSkin: 0xD198, WB: 0xD199, WBShiftR: 0xD19A, WBShiftB: 0xD19B,
+  ColorTemp: 0xD19C, Highlight: 0xD19D, Shadow: 0xD19E, Color: 0xD19F,
+  Sharpness: 0xD1A0, HighIsoNR: 0xD1A1, Clarity: 0xD1A2,
+  LongExpNR: 0xD1A3, ColorSpace: 0xD1A4,
+};
+const PROP_FIRST = 0xD18E, PROP_LAST = 0xD1A5;
+
+// 相机要求的写入顺序：白平衡之后必须紧跟色温，再写 R/B 偏移
+const WRITE_ORDER = [0xD18E, 0xD18F, 0xD190, 0xD191, 0xD192, 0xD193, 0xD194,
+  0xD195, 0xD196, 0xD197, 0xD198, 0xD199, 0xD19C, 0xD19A, 0xD19B,
+  0xD19D, 0xD19E, 0xD19F, 0xD1A0, 0xD1A1, 0xD1A2, 0xD1A3, 0xD1A4, 0xD1A5];
+
+const DISPLAY_ORDER = [PROP.FilmSim, PROP.DynamicRange, PROP.Highlight, PROP.Shadow,
+  PROP.Color, PROP.Sharpness, PROP.Clarity, PROP.HighIsoNR, PROP.Grain,
+  PROP.ColorChrome, PROP.ColorChromeBlue, PROP.SmoothSkin, PROP.MonoWC, PROP.MonoMG,
+  PROP.WB, PROP.WBShiftR, PROP.WBShiftB, PROP.ColorTemp, PROP.ImageQuality, PROP.ColorSpace];
+
+function packPtpString(str) {
+  const n = str.length;
+  const out = new Uint8Array(1 + (n + 1) * 2);
+  out[0] = n + 1;
+  const v = new DataView(out.buffer);
+  for (let i = 0; i < n; i++) v.setUint16(1 + i * 2, str.charCodeAt(i), true);
+  v.setUint16(1 + n * 2, 0, true);
+  return out;
+}
+
+function asI16(v) {
+  const u = v & 0xFFFF;
+  return u >= 0x8000 ? u - 0x10000 : u;
+}
+
+function filmSimName(v) {
+  const m = { 0x01: 'PROVIA / 标准', 0x02: 'Velvia / 鲜艳', 0x03: 'ASTIA / 柔和',
+    0x04: 'PRO Neg. Hi', 0x05: 'PRO Neg. Std', 0x06: '黑白', 0x07: '黑白 + Ye',
+    0x08: '黑白 + R', 0x09: '黑白 + G', 0x0A: '棕褐', 0x0B: 'Classic Chrome',
+    0x0C: 'ACROS', 0x0D: 'ACROS + Ye', 0x0E: 'ACROS + R', 0x0F: 'ACROS + G',
+    0x10: 'ETERNA / 影院', 0x11: 'Classic Neg.', 0x12: 'ETERNA Bleach',
+    0x13: 'Nostalgic Neg.', 0x14: 'Reala Ace' };
+  return m[v] || `未知 (${v})`;
+}
+
+function isMono(v) { return (v >= 0x06 && v <= 0x0A) || (v >= 0x0C && v <= 0x0F); }
+
+function wbName(v) {
+  const m = { 0x0000: '原始', 0x0002: '自动', 0x0004: '日光', 0x0006: '白炽灯',
+    0x0008: '水下', 0x8001: '荧光灯 1', 0x8002: '荧光灯 2', 0x8003: '荧光灯 3',
+    0x8006: '阴天', 0x8007: '色温', 0x8021: '氛围优先' };
+  return m[v] || `0x${v.toString(16)}`;
+}
+
+function grainName(v) {
+  const m = { 1: '关', 2: '弱 · 小', 3: '强 · 小', 4: '弱 · 大', 5: '强 · 大' };
+  return m[v] || `0x${v.toString(16)}`;
+}
+
+function effectName(v) {
+  const m = { 1: '关', 2: '弱', 3: '强' };
+  return m[v] || `${v}`;
+}
+
+function toneText(v) {
+  if (v === 0x8000) return '默认';
+  const n = asI16(v) / 10;
+  if (n === 0) return '0';
+  const t = n > 0 ? `+${n}` : `${n}`;
+  return t.endsWith('.0') ? t.slice(0, -2) : t;
+}
+
+function signedText(v) { const n = asI16(v); return n > 0 ? `+${n}` : `${n}`; }
+
+function propLabel(id) {
+  const m = {
+    [PROP.ImageQuality]: '图像质量', [PROP.DynamicRange]: '动态范围', [PROP.FilmSim]: '胶片模拟',
+    [PROP.MonoWC]: '黑白调色 WC', [PROP.MonoMG]: '黑白调色 MG', [PROP.Grain]: '颗粒效果',
+    [PROP.ColorChrome]: '彩色铬效果', [PROP.ColorChromeBlue]: '彩色铬效果蓝',
+    [PROP.SmoothSkin]: '平滑肌肤', [PROP.WB]: '白平衡', [PROP.WBShiftR]: '白平衡偏移 R',
+    [PROP.WBShiftB]: '白平衡偏移 B', [PROP.ColorTemp]: '色温', [PROP.Highlight]: '高光',
+    [PROP.Shadow]: '阴影', [PROP.Color]: '色彩', [PROP.Sharpness]: '锐度',
+    [PROP.HighIsoNR]: '高 ISO 降噪', [PROP.Clarity]: '清晰度', [PROP.ColorSpace]: '色彩空间',
+  };
+  return m[id] || `0x${id.toString(16).toUpperCase()}`;
+}
+
+function propValue(id, v) {
+  switch (id) {
+    case PROP.FilmSim: return filmSimName(v);
+    case PROP.WB: return wbName(v);
+    case PROP.DynamicRange: return `DR ${v}%`;
+    case PROP.Grain: return grainName(v);
+    case PROP.ColorChrome:
+    case PROP.ColorChromeBlue:
+    case PROP.SmoothSkin: return effectName(v);
+    case PROP.WBShiftR:
+    case PROP.WBShiftB: return signedText(v);
+    case PROP.ColorTemp: return v > 0 ? `${v} K` : '—';
+    case PROP.Highlight: case PROP.Shadow: case PROP.Color:
+    case PROP.Sharpness: case PROP.Clarity:
+    case PROP.MonoWC: case PROP.MonoMG: return toneText(v);
+    case PROP.ColorSpace: return v === 1 ? 'sRGB' : (v === 2 ? 'Adobe RGB' : `${v}`);
+    case PROP.HighIsoNR: return v === 0x8000 ? '默认' : `${v}`;
+    default: return `${v}`;
+  }
+}
+
+function buildRows(props) {
+  const map = new Map(props.map(p => [p.id, p.value]));
+  const sim = map.get(PROP.FilmSim);
+  const mono = sim !== undefined && isMono(sim);
+  const wb = map.get(PROP.WB);
+  const rows = [];
+  for (const id of DISPLAY_ORDER) {
+    const v = map.get(id);
+    if (v === undefined) continue;
+    if ((id === PROP.MonoWC || id === PROP.MonoMG) && !mono) continue;
+    if (id === PROP.Color && mono) continue;
+    if (id === PROP.ColorTemp && wb !== 0x8007) continue;
+    rows.push({ label: propLabel(id), value: propValue(id, v) });
+  }
+  return rows;
+}
+
+function sortForWrite(props) {
+  const idx = (id) => { const i = WRITE_ORDER.indexOf(id); return i < 0 ? 999 : i; };
+  return props.slice().sort((a, b) => idx(a.id) - idx(b.id));
+}
+
+// D-Range 优先开着时相机不接受单独设置 DR，写前补一个 0
+function ensureDRPriorityOff(props) {
+  if (props.some(p => p.id === 0xD191)) return props;
+  return props.concat([{ id: 0xD191, value: 0 }]);
+}
+
+/* ---------- 文案解析 ---------- */
+
+function normKey(k) { return k.replace(/\s/g, '').replace(/[·•*]/g, '').toUpperCase(); }
+function flat(v) { return v.replace(/\s|\.|\(|\)|（|）/g, '').toUpperCase(); }
+function num(s) { const m = /[+-]?\d+(?:\.\d+)?/.exec(s); return m ? parseFloat(m[0]) : NaN; }
+
+function filmSimFromText(v) {
+  const t = flat(v);
+  if (!t) return -1;
+  if (t.includes('BLEACH') || t === 'EB' || t.includes('漂白')) return 0x12;
+  if (t.includes('CLASSICNEG') || t === 'CN' || t.includes('经典负片')) return 0x11;
+  if (t.includes('CLASSICCHROME') || t === 'CC' || t.includes('经典正片')) return 0x0B;
+  if (t.includes('NOSTALGIC') || t === 'NN' || t.includes('怀旧')) return 0x13;
+  if (t.includes('REALA') || t === 'RA') return 0x14;
+  if (t.includes('ETERNA') || t.includes('影院')) return 0x10;
+  if (t.startsWith('ACROS')) {
+    const r = t.slice(5);
+    if (r.includes('YE') || r.includes('黄')) return 0x0D;
+    if (r.includes('红') || r === '+R') return 0x0E;
+    if (r.includes('绿') || r === '+G') return 0x0F;
+    return 0x0C;
+  }
+  if (t.startsWith('黑白') || t.includes('MONOCHROME') || t === 'BW') {
+    if (t.includes('黄') || t.includes('YE')) return 0x07;
+    if (t.includes('红') || t.includes('+R')) return 0x08;
+    if (t.includes('绿') || t.includes('+G')) return 0x09;
+    return 0x06;
+  }
+  if (t.includes('PROVIA') || t.includes('标准')) return 0x01;
+  if (t.includes('VELVIA') || t.includes('鲜艳')) return 0x02;
+  if (t.includes('ASTIA') || t.includes('柔和')) return 0x03;
+  if (t.includes('PRONEGHI') || t.includes('NEGHI')) return 0x04;
+  if (t.includes('PRONEGSTD') || t.includes('NEGSTD')) return 0x05;
+  if (t.includes('SEPIA') || t.includes('棕褐')) return 0x0A;
+  return -1;
+}
+
+function wbFromText(v) {
+  const t = flat(v);
+  if (/\d{3,5}K/.test(t)) return 0x8007;
+  if (t.includes('氛围')) return 0x8021;
+  if (t.includes('自动') || t.includes('AUTO')) return 0x0002;
+  if (t.includes('日光') || t.includes('DAYLIGHT')) return 0x0004;
+  if (t.includes('阴天') || t.includes('SHADE')) return 0x8006;
+  if (t.includes('白炽') || t.includes('INCANDESCENT')) return 0x0006;
+  if (t.includes('水下') || t.includes('UNDERWATER')) return 0x0008;
+  if (t.includes('荧光') || t.includes('FLUORESCENT')) {
+    if (t.includes('3')) return 0x8003;
+    if (t.includes('2')) return 0x8002;
+    return 0x8001;
+  }
+  return -1;
+}
+
+// UI 0/1/2 → 相机 1/2/3
+function effectFromText(v) {
+  const t = flat(v);
+  if (t.includes('关') || t.includes('OFF') || t === '0') return 0;
+  if (t.includes('弱') || t.includes('WEAK') || t === '1') return 1;
+  if (t.includes('强') || t.includes('STRONG') || t === '2') return 2;
+  return -1;
+}
+
+// 相机编码：1=关 2=弱小 3=强小 4=弱大 5=强大
+function grainFromText(v) {
+  const t = flat(v);
+  if (t.includes('关') || t.includes('OFF')) return 1;
+  const large = t.includes('大') || t.includes('LARGE');
+  if (t.includes('弱') || t.includes('WEAK')) return large ? 4 : 2;
+  if (t.includes('强') || t.includes('STRONG')) return large ? 5 : 3;
+  return -1;
+}
+
+function encodeNR(n) {
+  const m = { '-4': 0x8000, '-3': 0x7000, '-2': 0x4000, '-1': 0x3000,
+    '0': 0x2000, '1': 0x1000, '2': 0x0000, '3': 0x6000, '4': 0x5000 };
+  return m[String(Math.round(n))] ?? 0x2000;
+}
+
+function shortName(sim) {
+  const m = { 0x01: 'PROVIA', 0x02: 'VELVIA', 0x03: 'ASTIA', 0x04: 'NEG HI',
+    0x05: 'NEG STD', 0x06: 'B&W', 0x0A: 'SEPIA', 0x0B: 'CC', 0x0C: 'ACROS',
+    0x10: 'ETERNA', 0x11: 'CN', 0x12: 'EB', 0x13: 'NN', 0x14: 'RA' };
+  return m[sim] || 'RECIPE';
+}
+
+function parseRecipeText(text) {
+  const props = [];
+  const warnings = [];
+  let name = '';
+  let sim = -1;
+
+  const push = (id, value) => {
+    const v = value < 0 ? value + 0x10000 : value;
+    const hit = props.find(p => p.id === id);
+    if (hit) hit.value = v; else props.push({ id, value: v });
+  };
+
+  const raw = text.replace(/\r/g, '').replace(/：/g, ':').replace(/　/g, ' ');
+  for (let line of raw.split('\n')) {
+    line = line.trim().replace(/^[·•*\-]+/, '').trim();
+    if (!line) continue;
+    const colon = line.indexOf(':');
+    if (colon <= 0 || colon > 14) continue;
+    const key = normKey(line.slice(0, colon));
+    const val = line.slice(colon + 1).trim();
+    if (!val) continue;
+
+    if (key === '名称' || key === '配方名' || key === 'NAME') { name = val; continue; }
+
+    if (key.includes('胶片模拟') || key.includes('菲林') || key === 'FILMSIMULATION' || key === '模拟') {
+      const id = filmSimFromText(val);
+      if (id > 0) { sim = id; push(PROP.FilmSim, id); }
+      else warnings.push(`认不出胶片模拟：${val}`);
+      continue;
+    }
+
+    if (key.includes('白平衡') || key === 'WB' || key === 'WHITEBALANCE') {
+      const wb = wbFromText(val);
+      if (wb > 0) push(PROP.WB, wb); else warnings.push(`认不出白平衡：${val}`);
+      const up = flat(val);
+      const k = /(\d{3,5})K/.exec(up);
+      if (wb === 0x8007 && k) push(PROP.ColorTemp, parseInt(k[1], 10));
+      const r = /R([+-]?\d+)/.exec(up);
+      if (r) push(PROP.WBShiftR, parseInt(r[1], 10));
+      const b = /B([+-]?\d+)/.exec(up);
+      if (b) push(PROP.WBShiftB, parseInt(b[1], 10));
+      continue;
+    }
+
+    if (key.includes('色调曲线') || key.includes('曲线') || key === 'TONECURVE') {
+      // 不能过 flat()，它会把小数点删掉，"H-1.5" 会变成 "H-15"
+      const curve = val.replace(/\s/g, '').toUpperCase();
+      const h = /H([+-]?\d+(?:\.\d+)?)/.exec(curve);
+      const sh = /S([+-]?\d+(?:\.\d+)?)/.exec(curve);
+      if (h) push(PROP.Highlight, Math.round(parseFloat(h[1]) * 10));
+      if (sh) push(PROP.Shadow, Math.round(parseFloat(sh[1]) * 10));
+      if (!h && !sh) warnings.push(`认不出色调曲线：${val}`);
+      continue;
+    }
+
+    if (key.includes('动态范围') || key === 'DR' || key === 'DYNAMICRANGE') {
+      const m = /(\d{3})/.exec(flat(val));
+      if (m) {
+        const dr = parseInt(m[1], 10);
+        if (dr === 100 || dr === 200 || dr === 400) push(PROP.DynamicRange, dr);
+        else warnings.push(`动态范围只支持 100/200/400：${val}`);
+      } else warnings.push(`认不出动态范围：${val}`);
+      continue;
+    }
+
+    if (key.includes('高光') || key === 'HIGHLIGHT') {
+      const n = num(val); if (!isNaN(n)) push(PROP.Highlight, Math.round(n * 10)); continue;
+    }
+    if (key.includes('阴影') || key === 'SHADOW') {
+      const n = num(val); if (!isNaN(n)) push(PROP.Shadow, Math.round(n * 10)); continue;
+    }
+    if (key.includes('色彩效果') || key.includes('彩色铬') || key.includes('色彩铬') || key === 'COLORCHROME') {
+      const e = effectFromText(val);
+      if (e >= 0) push(PROP.ColorChrome, e + 1); else warnings.push(`认不出色彩效果：${val}`);
+      continue;
+    }
+    if (key.includes('蓝色') || key.includes('FXBLUE') || key.includes('BLUE')) {
+      const e = effectFromText(val);
+      if (e >= 0) push(PROP.ColorChromeBlue, e + 1); else warnings.push(`认不出彩色fx蓝色：${val}`);
+      continue;
+    }
+    if (key === '色彩' || key === '颜色' || key === 'COLOR') {
+      const n = num(val); if (!isNaN(n)) push(PROP.Color, Math.round(n * 10)); continue;
+    }
+    if (key.includes('锐度') || key === 'SHARPNESS') {
+      const n = num(val); if (!isNaN(n)) push(PROP.Sharpness, Math.round(n * 10)); continue;
+    }
+    if (key.includes('清晰度') || key === 'CLARITY') {
+      const n = num(val); if (!isNaN(n)) push(PROP.Clarity, Math.round(n * 10)); continue;
+    }
+    if (key.includes('降噪') || key === 'NR' || key.includes('NOISE')) {
+      const n = num(val); if (!isNaN(n)) push(PROP.HighIsoNR, encodeNR(n)); continue;
+    }
+    if (key.includes('颗粒') || key === 'GRAIN') {
+      const g = grainFromText(val);
+      if (g > 0) push(PROP.Grain, g); else warnings.push(`认不出颗粒效果：${val}`);
+      continue;
+    }
+    if (key.includes('平滑肌肤') || key.includes('肌肤') || key.includes('SMOOTHSKIN')) {
+      const e = effectFromText(val);
+      if (e >= 0) push(PROP.SmoothSkin, e + 1);
+      continue;
+    }
+  }
+
+  if (sim < 0) warnings.push('没有识别到胶片模拟，配方可能不完整');
+  if (!name) name = sim > 0 ? shortName(sim) : 'RECIPE';
+  if (name.length > 8) name = name.slice(0, 8);
+
+  let ordered = sortForWrite(props);
+  if (ordered.some(p => p.id === PROP.DynamicRange)) ordered = sortForWrite(ensureDRPriorityOff(ordered));
+
+  return { name, props: ordered, rows: buildRows(ordered), warnings };
 }
 
 /* ============================================================
@@ -1167,6 +1834,13 @@ const ui = {
   selStorage: $('selStorage'), selFilter: $('selFilter'),
   btnAll: $('btnAll'), btnNone: $('btnNone'), btnDownload: $('btnDownload'),
   countText: $('countText'), grid: $('grid'), empty: $('empty'), supportWarn: $('supportWarn'),
+  selSort: $('selSort'), main: $('main'), toolbar: $('toolbar'),
+  recipeView: $('recipeView'), recipeTitle: $('recipeTitle'), recipeCount: $('recipeCount'),
+  slotChips: $('slotChips'), slotName: $('slotName'), slotMeta: $('slotMeta'), paramList: $('paramList'),
+  btnImport: $('btnImport'), btnRestore: $('btnRestore'),
+  importModal: $('importModal'), importText: $('importText'), btnParse: $('btnParse'),
+  parseInfo: $('parseInfo'), parsePreview: $('parsePreview'), parseWarn: $('parseWarn'),
+  targetChips: $('targetChips'), btnWrite: $('btnWrite'), writeMsg: $('writeMsg'),
   logToggle: $('logToggle'), logPre: $('logPre'), logCount: $('logCount'),
   logCopy: $('logCopy'), logClear: $('logClear'),
   lightbox: $('lightbox'), lbImg: $('lbImg'), lbLoading: $('lbLoading'),
@@ -1176,6 +1850,12 @@ const ui = {
 
 let session = null;
 let items = [];          // { handle, filename, size, format, kind, width, height, selected, thumbUrl }
+let sortMode = 'time-desc';
+let slots = [];          // 配方槽位
+let slotIndex = 0;
+let draft = null;        // 解析出来的配方
+let targetSlot = 1;
+let lastBackup = null;   // { slot, props, name }
 let busy = false;
 
 /* ---- 诊断日志 ---- */
@@ -1248,9 +1928,22 @@ function refreshCount() {
     : '';
 }
 
+function sortItems(list) {
+  const out = list.slice();
+  out.sort((a, b) => {
+    if (sortMode === 'time-desc') return (b.date || '').localeCompare(a.date || '');
+    if (sortMode === 'time-asc') return (a.date || '').localeCompare(b.date || '');
+    if (sortMode === 'size-desc') return b.size - a.size;
+    if (sortMode === 'size-asc') return a.size - b.size;
+    if (sortMode === 'name-asc') return (a.filename || '').localeCompare(b.filename || '');
+    return (b.filename || '').localeCompare(a.filename || '');
+  });
+  return out;
+}
+
 function renderGrid() {
   const filter = ui.selFilter.value;
-  const shown = items.filter(it => filter === 'all' || it.kind === filter);
+  const shown = sortItems(items.filter(it => filter === 'all' || it.kind === filter));
   ui.grid.innerHTML = '';
 
   if (!shown.length) {
@@ -1556,6 +2249,13 @@ async function connect() {
     session = new FujiSession(new USBLink(diag));
     const model = await session.connect();
     setStatus(model || '已连接', 'on');
+
+    // 自动识别连接模式：CARD READER 传图，RAW CONV. 读写配方
+    if (session.detectMode() === 'recipe') {
+      await enterRecipeMode();
+      return;
+    }
+
     setPhase('读取存储卡');
     setBar(0);
 
@@ -1715,6 +2415,8 @@ async function downloadSelected() {
 
   let done = 0;
   let failed = 0;
+  const totalBytes = picked.reduce((a, i) => a + (i.size || 0), 0);
+  let baseBytes = 0, prevBytes = 0, prevTime = Date.now(), speed = 0;
 
   for (const it of picked) {
     const label = `${done + failed + 1} / ${picked.length}`;
@@ -1722,7 +2424,16 @@ async function downloadSelected() {
       setPhase(`下载 ${it.filename} (${label})`);
       const blob = await fetchObject(it, (got, total) => {
         setBar(total ? got / total : 0);
-        setProgress(fmtSize(got) + ' / ' + fmtSize(total));
+        const now = Date.now();
+        const cur = baseBytes + got;
+        if (now - prevTime >= 400) {
+          const inst = (cur - prevBytes) * 1000 / (now - prevTime);
+          speed = speed > 0 ? speed * 0.55 + inst * 0.45 : inst;
+          prevBytes = cur;
+          prevTime = now;
+        }
+        const sp = speed > 0 ? ` · ${fmtSize(speed)}/s` : '';
+        setProgress(`${fmtSize(cur)} / ${fmtSize(totalBytes)}${sp}`);
       });
       await saveBlob(blob, it.filename, dirHandle);
       done++;
@@ -1731,6 +2442,7 @@ async function downloadSelected() {
       failed++;
       setPhase(`失败：${it.filename} — ${err.message || err}`);
     }
+    baseBytes += it.size || 0;
     setBar((done + failed) / picked.length);
   }
 
@@ -1786,9 +2498,192 @@ async function saveBlob(blob, name, dirHandle) {
 }
 
 /* ============================================================
+   配方视图
+   ============================================================ */
+
+async function enterRecipeMode() {
+  setPhase('读取配方槽位');
+  ui.selStorage.innerHTML = '<option>配方模式</option>';
+  ui.selStorage.disabled = true;
+  ui.selFilter.disabled = true;
+  ui.selSort.disabled = true;
+  ui.btnDisconnect.disabled = false;
+  ui.main.hidden = true;
+  ui.toolbar.hidden = true;
+  ui.recipeView.hidden = false;
+
+  try {
+    slots = await session.scanSlots((i, t) => setPhase(`读取槽位 C${i} / ${t}`));
+  } catch (err) {
+    diag('扫描槽位失败：' + (err.message || err));
+    slots = [];
+  }
+  slotIndex = 0;
+  renderSlots();
+  renderParams();
+  const okCount = slots.filter(s => s.ok).length;
+  setPhase(`配方模式 · ${okCount} 个槽位可读`);
+}
+
+function renderSlots() {
+  ui.slotChips.innerHTML = '';
+  slots.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'slot' + (i === slotIndex ? ' on' : '') + (s.ok ? '' : ' dead');
+    const label = document.createElement('span');
+    label.textContent = `C${s.slot}`;
+    const sub = document.createElement('small');
+    sub.textContent = s.ok ? (s.name || '未命名') : '读取失败';
+    b.appendChild(label);
+    b.appendChild(sub);
+    b.addEventListener('click', () => { slotIndex = i; renderSlots(); renderParams(); });
+    ui.slotChips.appendChild(b);
+  });
+  ui.recipeCount.textContent = slots.length ? `${slots.length} 个槽位` : '';
+}
+
+function renderParams() {
+  const s = slots[slotIndex];
+  ui.paramList.innerHTML = '';
+  if (!s) { ui.slotName.textContent = '—'; ui.slotMeta.textContent = ''; return; }
+
+  ui.slotName.textContent = s.ok ? (s.name || '未命名') : `C${s.slot} 读取失败`;
+  if (!s.ok) { ui.slotMeta.textContent = ''; return; }
+
+  const rows = buildRows(s.props);
+  ui.slotMeta.textContent = `${rows.length} 项参数`;
+  for (const r of rows) {
+    const d = document.createElement('div');
+    d.className = 'prow';
+    const k = document.createElement('span');
+    k.textContent = r.label;
+    const v = document.createElement('span');
+    v.textContent = r.value;
+    d.appendChild(k);
+    d.appendChild(v);
+    ui.paramList.appendChild(d);
+  }
+}
+
+function renderTargetChips() {
+  ui.targetChips.innerHTML = '';
+  for (let n = 1; n <= 7; n++) {
+    const b = document.createElement('button');
+    b.className = 'slot' + (n === targetSlot ? ' on' : '');
+    b.textContent = `C${n}`;
+    b.addEventListener('click', () => {
+      targetSlot = n;
+      renderTargetChips();
+      if (draft) ui.btnWrite.textContent = `覆盖写入 C${n}`;
+    });
+    ui.targetChips.appendChild(b);
+  }
+}
+
+function openImport() {
+  targetSlot = slotIndex >= 0 ? slotIndex + 1 : 1;
+  draft = null;
+  ui.parsePreview.innerHTML = '';
+  ui.parseWarn.textContent = '';
+  ui.parseInfo.textContent = '';
+  ui.writeMsg.textContent = '';
+  ui.btnWrite.disabled = true;
+  ui.btnWrite.textContent = `覆盖写入 C${targetSlot}`;
+  renderTargetChips();
+  ui.importModal.hidden = false;
+  ui.importText.focus();
+}
+
+function doParse() {
+  const d = parseRecipeText(ui.importText.value);
+  draft = d;
+
+  ui.parsePreview.innerHTML = '';
+  for (const r of d.rows) {
+    const el = document.createElement('div');
+    el.className = 'pvrow';
+    const k = document.createElement('span');
+    k.textContent = r.label;
+    const v = document.createElement('span');
+    v.textContent = r.value;
+    el.appendChild(k);
+    el.appendChild(v);
+    ui.parsePreview.appendChild(el);
+  }
+  ui.parseInfo.textContent = d.props.length ? `${d.name} · ${d.rows.length} 项` : '没认出任何参数';
+  ui.parseWarn.textContent = d.warnings.join('；');
+  ui.btnWrite.disabled = d.props.length === 0;
+  ui.btnWrite.textContent = `覆盖写入 C${targetSlot}`;
+  ui.writeMsg.textContent = '';
+}
+
+async function doWrite() {
+  if (!draft || !draft.props.length || !session) return;
+  ui.btnWrite.disabled = true;
+  ui.writeMsg.textContent = '正在写入…';
+  try {
+    const r = await session.writeRecipe(targetSlot, draft.name, draft.props);
+    lastBackup = { slot: targetSlot, props: r.backup, name: r.backupName };
+    ui.btnRestore.disabled = false;
+    ui.btnRestore.textContent = `还原 C${targetSlot}`;
+
+    if (r.ok) {
+      ui.writeMsg.textContent = `已写入 C${targetSlot} · ${r.writtenCount} 项`;
+      const fresh = await session.readSlot(targetSlot);
+      if (targetSlot - 1 < slots.length) slots[targetSlot - 1] = fresh;
+      slotIndex = targetSlot - 1;
+      renderSlots();
+      renderParams();
+      setTimeout(() => { ui.importModal.hidden = true; }, 900);
+    } else {
+      let msg = r.error;
+      if (r.failed.length) msg += `：${r.failed.join('、')}`;
+      if (r.mismatch.length) msg += `：${r.mismatch.join('、')}`;
+      ui.writeMsg.textContent = msg;
+    }
+  } catch (err) {
+    ui.writeMsg.textContent = '写入异常：' + (err.message || err);
+  } finally {
+    ui.btnWrite.disabled = false;
+    ui.btnWrite.textContent = `覆盖写入 C${targetSlot}`;
+  }
+}
+
+async function doRestore() {
+  if (!lastBackup || !session) return;
+  const slot = lastBackup.slot;
+  ui.btnRestore.disabled = true;
+  try {
+    const ok = await session.restoreSlot(slot, lastBackup.props, lastBackup.name);
+    setPhase(ok ? `C${slot} 已还原` : `C${slot} 还原部分失败`);
+    const fresh = await session.readSlot(slot);
+    if (slot - 1 < slots.length) slots[slot - 1] = fresh;
+    slotIndex = slot - 1;
+    renderSlots();
+    renderParams();
+    lastBackup = null;
+    ui.btnRestore.textContent = '还原';
+  } catch (err) {
+    setPhase('还原异常：' + (err.message || err));
+    ui.btnRestore.disabled = false;
+  }
+}
+
+/* ============================================================
    事件绑定
    ============================================================ */
 ui.btnConnect.addEventListener('click', connect);
+ui.selSort.addEventListener('change', () => { sortMode = ui.selSort.value; renderGrid(); });
+ui.btnImport.addEventListener('click', openImport);
+ui.btnParse.addEventListener('click', doParse);
+ui.btnWrite.addEventListener('click', doWrite);
+ui.btnRestore.addEventListener('click', doRestore);
+ui.importModal.addEventListener('click', (e) => {
+  if (e.target === ui.importModal) ui.importModal.hidden = true;
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && !ui.importModal.hidden) ui.importModal.hidden = true;
+});
 
 ui.btnDisconnect.addEventListener('click', async () => {
   if (!session) return;
@@ -1806,6 +2701,16 @@ ui.btnDisconnect.addEventListener('click', async () => {
   ui.selStorage.innerHTML = '<option>未连接</option>';
   ui.selStorage.disabled = true;
   ui.selFilter.disabled = true;
+  ui.selSort.disabled = true;
+  ui.main.hidden = false;
+  ui.toolbar.hidden = false;
+  ui.recipeView.hidden = true;
+  ui.importModal.hidden = true;
+  slots = [];
+  draft = null;
+  lastBackup = null;
+  ui.btnRestore.disabled = true;
+  ui.btnRestore.textContent = '还原';
   ui.btnDisconnect.disabled = true;
   ui.btnConnect.disabled = false;
   ui.countText.textContent = '';
