@@ -3123,7 +3123,9 @@ ui.btnAll.addEventListener('click', () => {
 
 ui.btnNone.addEventListener('click', () => {
   if (busy) return;
-  for (const it of items) it.selected = false;
+  // 与「全选」保持一致：只清当前筛选结果，避免误清掉看不见的选中项
+  const filter = ui.selFilter.value;
+  for (const it of items) if (filter === 'all' || it.kind === filter) it.selected = false;
   renderGrid();
 });
 
