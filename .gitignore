@@ -1,0 +1,27 @@
+# macOS
+.DS_Store
+
+# HarmonyOS / DevEco Studio
+fuji-harmony/.hvigor/
+fuji-harmony/.idea/
+fuji-harmony/.clangd/
+fuji-harmony/.cxx/
+fuji-harmony/oh_modules/
+fuji-harmony/local.properties
+fuji-harmony/**/build/
+fuji-harmony/**/oh-package-lock.json5
+fuji-harmony/**/.preview/
+
+# 签名材料：绝对不要提交
+*.p12
+*.p7b
+*.cer
+*.csr
+*.keystore
+*.jks
+
+# Node
+node_modules/
+
+# WorkBuddy 内部工作记录
+.workbuddy/

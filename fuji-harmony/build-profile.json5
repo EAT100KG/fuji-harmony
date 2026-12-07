@@ -1,0 +1,56 @@
+{
+  "app": {
+    "signingConfigs": [
+      {
+        "name": "default",
+        "type": "HarmonyOS",
+        "material": {
+          "certpath": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.cer",
+          "keyAlias": "debugKey",
+          "keyPassword": "0000001B30C730CEC5D39719DAF1D1CF6D07F44B7056B22DCA6C8F9F6806D7DB7DA118AED97CD9295A6635",
+          "profile": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.p7b",
+          "signAlg": "SHA256withECDSA",
+          "storeFile": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.p12",
+          "storePassword": "0000001B5D6BF1F796A133ECBC9758C94F8FD88A02D6F9672A77CDAB17F1589A29B48F639A5947C68544AB"
+        }
+      }
+    ],
+    "products": [
+      {
+        "name": "default",
+        "signingConfig": "default",
+        "targetSdkVersion": "26.0.0",
+        "compatibleSdkVersion": "6.1.1(24)",
+        "runtimeOS": "HarmonyOS",
+        "buildOption": {
+          "strictMode": {
+            "caseSensitiveCheck": true,
+            "useNormalizedOHMUrl": true
+          }
+        }
+      }
+    ],
+    "buildModeSet": [
+      {
+        "name": "debug"
+      },
+      {
+        "name": "release"
+      }
+    ]
+  },
+  "modules": [
+    {
+      "name": "entry",
+      "srcPath": "./entry",
+      "targets": [
+        {
+          "name": "default",
+          "applyToProducts": [
+            "default"
+          ]
+        }
+      ]
+    }
+  ]
+}

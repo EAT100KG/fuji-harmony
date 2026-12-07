@@ -1,0 +1,1854 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>富士相机无线传图 · WebUSB</title>
+<style>
+  :root {
+    --bg: #faf9f7;
+    --panel: #ffffff;
+    --line: #e6e3de;
+    --text: #1c1a17;
+    --dim: #6f6a63;
+    --accent: #c8452f;
+    --accent-dim: #a8371f;
+    --ok: #2f7d5c;
+    --warn: #a8681a;
+    --err: #b3342a;
+    --radius: 10px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #14130f;
+      --panel: #1c1a16;
+      --line: #302c26;
+      --text: #eae6df;
+      --dim: #9a938a;
+      --accent: #e0654b;
+      --accent-dim: #f07a60;
+      --ok: #63b98d;
+      --warn: #d8a352;
+      --err: #e07568;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font: 14px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+    display: flex;
+    flex-direction: column;
+  }
+
+  header {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 12px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .brand { display: flex; align-items: baseline; gap: 9px; margin-right: auto; }
+  .brand h1 { font-size: 15px; font-weight: 600; margin: 0; letter-spacing: .2px; }
+  .brand span { font-size: 12px; color: var(--dim); }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
+  .dot.on { background: var(--ok); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ok) 18%, transparent); }
+  .dot.busy { background: var(--warn); animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes pulse { 50% { opacity: .35; } }
+  .status { font-size: 12.5px; color: var(--dim); display: flex; align-items: center; gap: 7px; }
+
+  button {
+    font: inherit;
+    font-size: 13px;
+    padding: 7px 14px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+    transition: background .12s, border-color .12s, opacity .12s;
+    white-space: nowrap;
+  }
+  button:hover:not(:disabled) {
+    background: var(--panel);
+    border-color: color-mix(in srgb, var(--text) 30%, var(--line));
+  }
+  button:disabled { opacity: .38; cursor: not-allowed; }
+  button.primary {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+    font-weight: 500;
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-dim); border-color: var(--accent-dim); }
+  button.ghost { background: transparent; }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 18px;
+    border-bottom: 1px solid var(--line);
+    background: var(--panel);
+    flex-wrap: wrap;
+  }
+  .toolbar .sep { width: 1px; height: 22px; background: var(--line); }
+  select {
+    font: inherit; font-size: 13px;
+    padding: 6px 9px;
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--bg);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .count { font-size: 12.5px; color: var(--dim); margin-left: auto; font-variant-numeric: tabular-nums; }
+
+  main { flex: 1; overflow-y: auto; padding: 16px 18px 28px; }
+
+  .empty {
+    max-width: 560px;
+    margin: 8vh auto 0;
+    text-align: center;
+  }
+  .empty h2 { font-size: 17px; font-weight: 600; margin: 0 0 8px; }
+  .empty p { color: var(--dim); margin: 0 0 18px; font-size: 13.5px; }
+  .steps {
+    text-align: left;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    padding: 16px 18px 16px 34px;
+    margin: 0 0 20px;
+    color: var(--dim);
+    font-size: 13px;
+  }
+  .steps li { margin: 5px 0; }
+  .steps b { color: var(--text); font-weight: 500; }
+  kbd {
+    font: 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 5px;
+    padding: 2px 5px;
+    color: var(--text);
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(var(--cell, 156px), 1fr));
+    gap: 10px;
+  }
+  .card {
+    position: relative;
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    transition: border-color .12s, transform .12s;
+  }
+  .card:hover { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+  .card.sel { border-color: var(--accent); box-shadow: 0 0 0 1.5px var(--accent); }
+  .card .thumb {
+    aspect-ratio: 4 / 3;
+    background: var(--bg);
+    display: grid;
+    place-items: center;
+    overflow: hidden;
+  }
+  .card .thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .card .thumb .phicon { width: 30px; height: 30px; color: var(--dim); opacity: .4; }
+  .card .meta { padding: 7px 9px 8px; border-top: 1px solid var(--line); }
+  .card .name {
+    font-size: 11.5px;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card .sub { font-size: 11px; color: var(--dim); display: flex; justify-content: space-between; margin-top: 1px; }
+  .card .tick {
+    position: absolute; top: 7px; right: 7px;
+    width: 19px; height: 19px; border-radius: 50%;
+    border: 1.5px solid #fff;
+    background: rgba(0,0,0,.28);
+    display: grid; place-items: center;
+    opacity: 0; transition: opacity .12s;
+  }
+  .card.sel .tick { opacity: 1; background: var(--accent); border-color: #fff; }
+  .card .tick svg { width: 11px; height: 11px; }
+  .card .badge {
+    position: absolute; top: 7px; left: 7px;
+    font-size: 9.5px; letter-spacing: .4px;
+    padding: 2px 5px; border-radius: 4px;
+    background: rgba(0,0,0,.5); color: #fff;
+    text-transform: uppercase;
+  }
+
+  footer {
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    padding: 9px 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    font-size: 12.5px;
+    color: var(--dim);
+  }
+  .logbox {
+    border-top: 1px solid var(--line);
+    background: var(--panel);
+    flex: none;
+  }
+  .logbar {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    padding: 4px 14px 4px 8px;
+  }
+  .logbar .spacer { flex: 1; }
+  .logtoggle {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    background: transparent;
+    border: none;
+    padding: 4px 6px;
+    color: var(--dim);
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .logtoggle:hover { color: var(--text); background: transparent; }
+  .logtoggle .caret { font-size: 10px; width: 9px; display: inline-block; }
+  .logact {
+    font-size: 11px;
+    padding: 3px 9px;
+    border-radius: 6px;
+    color: var(--dim);
+  }
+  .logact:hover:not(:disabled) { color: var(--text); }
+  .logbox pre {
+    margin: 0;
+    padding: 0 18px 12px;
+    max-height: 210px;
+    overflow: auto;
+    font: 11px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--dim);
+    white-space: pre-wrap;
+    word-break: break-all;
+  }
+
+  .lightbox {
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: #0a0a0a;
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    padding: 24px 0 24px 24px;
+  }
+  .lightbox[hidden] { display: none; }
+  .lb-main {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  .lb-strip {
+    width: 100px;
+    flex: none;
+    overflow-y: auto;
+    overflow-x: hidden;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding: 8px 12px;
+    scrollbar-width: thin;
+    scrollbar-color: rgba(255,255,255,.2) transparent;
+  }
+  .lb-strip::-webkit-scrollbar { width: 6px; }
+  .lb-strip::-webkit-scrollbar-thumb { background: rgba(255,255,255,.18); border-radius: 3px; }
+  .lb-thumb {
+    flex: none;
+    width: 100%;
+    aspect-ratio: 4 / 3;
+    border-radius: 5px;
+    border: 2px solid transparent;
+    background: #161616;
+    padding: 0;
+    overflow: hidden;
+    cursor: pointer;
+    display: grid;
+    place-items: center;
+    transition: border-color .12s, opacity .12s;
+    opacity: .55;
+  }
+  .lb-thumb:hover { opacity: .85; }
+  .lb-thumb.active { border-color: var(--accent); opacity: 1; }
+  .lb-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .lb-thumb .ph {
+    font-size: 9px;
+    letter-spacing: .5px;
+    color: rgba(255,255,255,.35);
+  }
+  .lb-stage {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    max-width: 100%;
+    max-height: 100%;
+  }
+  .lb-stage img {
+    max-width: 100%;
+    max-height: 78vh;
+    object-fit: contain;
+    display: block;
+    border-radius: 4px;
+    opacity: 0;
+    transition: opacity .18s ease;
+    background: rgba(255,255,255,.03);
+  }
+  .lb-select {
+    position: absolute;
+    top: 0;
+    right: 42px;
+    z-index: 2;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 17px;
+    border: 1px solid rgba(255,255,255,.24);
+    background: rgba(20,20,20,.82);
+    color: #f0f0f0;
+    font-size: 12.5px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+    transition: background .12s, border-color .12s;
+  }
+  .lb-select svg { width: 12px; height: 12px; opacity: 0; transition: opacity .12s; }
+  .lb-select:hover { background: rgba(255,255,255,.15); }
+  .lb-select.on {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+  .lb-select.on svg { opacity: 1; }
+  .lb-thumb { position: relative; }
+  .lb-thumb.sel::after {
+    content: '';
+    position: absolute;
+    top: 4px;
+    right: 4px;
+    width: 13px;
+    height: 13px;
+    border-radius: 50%;
+    background: var(--accent);
+    border: 1.5px solid #fff;
+    box-shadow: 0 0 0 1px rgba(0,0,0,.35);
+  }
+  .lb-close {
+    position: absolute;
+    top: 0;
+    right: 0;
+    z-index: 2;
+    width: 34px;
+    height: 34px;
+    border-radius: 50%;
+    border: 1px solid rgba(255,255,255,.22);
+    background: rgba(20,20,20,.8);
+    color: #f2f2f2;
+    font-size: 20px;
+    line-height: 1;
+    cursor: pointer;
+    padding: 0;
+  }
+  .lb-close:hover { background: rgba(255,255,255,.18); }
+  .lb-loading {
+    position: absolute;
+    bottom: 12px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: rgba(0,0,0,.78);
+    color: #e8e8e8;
+    font-size: 12px;
+    padding: 5px 12px;
+    border-radius: 20px;
+    white-space: nowrap;
+    max-width: 90%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .lb-meta {
+    margin-top: 12px;
+    color: rgba(255,255,255,.62);
+    font-size: 12px;
+    text-align: center;
+    font-variant-numeric: tabular-nums;
+    max-width: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  @media (max-width: 720px) {
+    .lightbox { flex-direction: column; padding: 16px 12px; }
+    .lb-strip {
+      flex-direction: row;
+      width: 100%;
+      height: 68px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      padding: 8px 0 0;
+    }
+    .lb-thumb { width: 80px; height: 56px; aspect-ratio: auto; }
+    .lb-stage img { max-height: 62vh; }
+  }
+  .bar { flex: 1; height: 3px; background: var(--line); border-radius: 2px; overflow: hidden; }
+  .bar i { display: block; height: 100%; width: 0; background: var(--accent); transition: width .15s linear; }
+  .log {
+    font-variant-numeric: tabular-nums;
+    min-width: 90px;
+    text-align: right;
+    color: var(--text);
+  }
+  .err { color: var(--err); }
+  .warnbox {
+    margin: 0 0 16px;
+    padding: 11px 14px;
+    border-radius: var(--radius);
+    border: 1px solid color-mix(in srgb, var(--warn) 40%, var(--line));
+    background: color-mix(in srgb, var(--warn) 9%, transparent);
+    color: var(--text);
+    font-size: 13px;
+    text-align: left;
+    line-height: 1.65;
+  }
+  .warnbox b { color: var(--warn); }
+  .warnbox code {
+    font: 11.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: var(--bg);
+    border: 1px solid var(--line);
+    border-radius: 4px;
+    padding: 1px 4px;
+  }
+  @media (max-width: 560px) {
+    header, .toolbar { padding-left: 12px; padding-right: 12px; gap: 8px; }
+    main { padding: 12px; }
+    .grid { grid-template-columns: repeat(auto-fill, minmax(108px, 1fr)); gap: 7px; }
+    .brand span { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <h1>富士相机传图</h1>
+    <span>WebUSB · 本地直连</span>
+  </div>
+  <div class="status"><i class="dot" id="dot"></i><span id="statusText">未连接</span></div>
+  <button class="primary" id="btnConnect">连接相机</button>
+  <button class="ghost" id="btnDisconnect" disabled>断开</button>
+</header>
+
+<div class="toolbar">
+  <select id="selStorage" disabled title="存储卡">
+    <option>未连接</option>
+  </select>
+  <select id="selFilter" disabled title="筛选">
+    <option value="all">全部文件</option>
+    <option value="image">仅照片</option>
+    <option value="raw">仅 RAW</option>
+    <option value="video">仅视频</option>
+  </select>
+  <div class="sep"></div>
+  <button id="btnAll" disabled>全选</button>
+  <button id="btnNone" disabled>清除</button>
+  <button class="primary" id="btnDownload" disabled>下载选中</button>
+  <div class="count" id="countText"></div>
+</div>
+
+<main id="main">
+  <div class="empty" id="empty">
+    <h2>把相机接到这台设备上</h2>
+    <p>浏览器通过 WebUSB 直接与相机通信，照片不经任何服务器。</p>
+    <ol class="steps">
+      <li>相机菜单 <b>网络/USB 设置 → 连接模式</b> 选 <b>USB RAW CONV./BACKUP RESTORE</b></li>
+      <li>同一菜单下 <b>USB 电源/通讯设置</b> 选 <b>自动</b>（选成"电源开/通讯关"会完全不通）</li>
+      <li>用数据线把相机连到电脑，相机开机</li>
+      <li>点右上角 <b>连接相机</b>，在弹窗里选中它</li>
+    </ol>
+    <div class="warnbox" id="supportWarn" hidden></div>
+  </div>
+  <div class="grid" id="grid" hidden></div>
+</main>
+
+<div class="logbox" id="logBox">
+  <div class="logbar">
+    <button class="logtoggle" id="logToggle">
+      <span class="caret">▸</span><span>诊断日志</span><span id="logCount"></span>
+    </button>
+    <span class="spacer"></span>
+    <button class="logact" id="logCopy" title="复制全部日志">复制</button>
+    <button class="logact" id="logClear" title="清空日志">清空</button>
+  </div>
+  <pre id="logPre" hidden></pre>
+</div>
+
+<div class="lightbox" id="lightbox" hidden>
+  <div class="lb-main">
+    <button class="lb-select" id="lbSelect">
+      <svg viewBox="0 0 12 12" fill="none" aria-hidden="true">
+        <path d="M2 6.2 4.7 9 10 3.2" stroke="currentColor" stroke-width="1.9"
+              stroke-linecap="round" stroke-linejoin="round"/>
+      </svg>
+      <span id="lbSelectText">加入下载</span>
+    </button>
+    <button class="lb-close" id="lbClose" title="关闭 (Esc)">×</button>
+    <div class="lb-stage">
+      <img id="lbImg" alt="">
+      <div class="lb-loading" id="lbLoading" hidden></div>
+    </div>
+    <div class="lb-meta" id="lbMeta"></div>
+  </div>
+  <div class="lb-strip" id="lbStrip"></div>
+</div>
+
+<footer>
+  <span id="phase">就绪</span>
+  <div class="bar"><i id="bar"></i></div>
+  <span class="log" id="progress"></span>
+</footer>
+
+<script>
+'use strict';
+
+/* ============================================================
+   PTP / USB 常量
+   ============================================================ */
+const FUJI_VID = 0x04CB;
+const CONTAINER = { Command: 0x0001, Data: 0x0002, Response: 0x0003, Event: 0x0004 };
+const OP = {
+  GetDeviceInfo:     0x1001,
+  OpenSession:       0x1002,
+  CloseSession:      0x1003,
+  GetStorageIDs:     0x1004,
+  GetStorageInfo:    0x1005,
+  GetNumObjects:     0x1006,
+  GetObjectHandles:  0x1007,
+  GetObjectInfo:     0x1008,
+  GetObject:         0x1009,
+  GetThumb:          0x100A,
+  GetPartialObject:  0x101B,
+};
+const RESP = {
+  0x2001: 'OK', 0x2002: 'GeneralError', 0x2003: 'SessionNotOpen',
+  0x2004: 'InvalidTransactionID', 0x2005: 'OperationNotSupported',
+  0x2006: 'ParameterNotSupported', 0x2007: 'IncompleteTransfer',
+  0x2008: 'InvalidStorageID', 0x2009: 'InvalidObjectHandle',
+  0x200A: 'DevicePropNotSupported', 0x2019: 'DeviceBusy', 0x201E: 'SessionAlreadyOpen',
+};
+
+// PTP/MTP 对象格式码 → 分类（按 MTP 规范，富士 RAW 走 vendor 段）
+const FORMAT = {
+  0x3000: ['其他', 'other'],
+  0x3001: ['文件夹', 'other'],
+  0x3009: ['MP3', 'other'],
+  0x300A: ['AVI', 'video'],
+  0x300B: ['MPEG', 'video'],
+  0x300C: ['ASF', 'video'],
+  0x3801: ['JPEG', 'image'],
+  0x3802: ['TIFF', 'image'],
+  0x380B: ['PNG', 'image'],
+  0x380C: ['TIFF', 'image'],
+};
+function formatOf(code) {
+  const hit = FORMAT[code];
+  if (hit) return { label: hit[0], kind: hit[1] };
+  if (code >= 0xB100 && code <= 0xB1FF) return { label: 'RAF', kind: 'raw' };
+  return { label: '0x' + code.toString(16).toUpperCase(), kind: 'other' };
+}
+
+/* ============================================================
+   二进制读写（PTP 一律小端）
+   ============================================================ */
+function packU16(v) { const b = new Uint8Array(2); new DataView(b.buffer).setUint16(0, v, true); return b; }
+function packU32(v) { const b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v, true); return b; }
+function concatBytes(list) {
+  let n = 0;
+  for (const a of list) n += a.length;
+  const out = new Uint8Array(n);
+  let o = 0;
+  for (const a of list) { out.set(a, o); o += a.length; }
+  return out;
+}
+
+class Reader {
+  constructor(bytes) {
+    this.v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    this.p = 0;
+  }
+  get left() { return this.v.byteLength - this.p; }
+  u8()  { const x = this.v.getUint8(this.p); this.p += 1; return x; }
+  u16() { const x = this.v.getUint16(this.p, true); this.p += 2; return x; }
+  u32() { const x = this.v.getUint32(this.p, true); this.p += 4; return x; }
+  // PTP 的容量字段是 UINT64，用 Number 承载（< 2^53 足够表示相机存储）
+  u64() {
+    const lo = this.v.getUint32(this.p, true);
+    const hi = this.v.getUint32(this.p + 4, true);
+    this.p += 8;
+    return hi * 0x100000000 + lo;
+  }
+  // PTP 字符串：1 字节字符数（含结尾 null），随后 UCS-2LE
+  str() {
+    if (this.left < 1) return '';
+    const n = this.u8();
+    if (n === 0) return '';
+    let s = '';
+    for (let i = 0; i < n && this.left >= 2; i++) {
+      const c = this.u16();
+      if (c !== 0) s += String.fromCharCode(c);
+    }
+    return s;
+  }
+  u16array() { const n = this.u32(); const a = []; for (let i = 0; i < n; i++) a.push(this.u16()); return a; }
+  u32array() { const n = this.u32(); const a = []; for (let i = 0; i < n; i++) a.push(this.u32()); return a; }
+}
+
+/* ============================================================
+   PTP 容器
+   ============================================================ */
+function packContainer(type, code, tid, params, data) {
+  const head = concatBytes([
+    packU32(12 + params.length * 4 + data.length),
+    packU16(type),
+    packU16(code),
+    packU32(tid),
+    ...params.slice(0, 5).map(packU32),
+  ]);
+  return data.length ? concatBytes([head, data]) : head;
+}
+
+function unpackContainer(bytes) {
+  const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const type = v.getUint16(4, true);
+  const code = v.getUint16(6, true);
+  const rest = bytes.subarray(12);
+  const params = [];
+  let data = new Uint8Array(0);
+  if (type === CONTAINER.Data) {
+    data = rest;
+  } else if (type === CONTAINER.Response) {
+    for (let o = 0; o + 4 <= rest.length && params.length < 5; o += 4) {
+      params.push(new DataView(rest.buffer, rest.byteOffset + o, 4).getUint32(0, true));
+    }
+  }
+  return { type, code, params, data };
+}
+
+/* ============================================================
+   串行队列 —— PTP 事务必须严格串行，不能并发
+   ============================================================ */
+class SerialQueue {
+  constructor() { this.tail = Promise.resolve(); }
+  run(fn) {
+    const p = this.tail.then(fn, fn);
+    this.tail = p.then(() => {}, () => {});
+    return p;
+  }
+}
+
+/* ============================================================
+   USB 传输层（WebUSB）
+   ============================================================ */
+// 单次 bulk IN 的请求长度。macOS 的 WebUSB 实现对大请求容易静默失败，
+// 64 KB 足够覆盖命令响应和缩略图，数据阶段靠 readContainer 循环补齐。
+const READ_CHUNK = 64 * 1024;
+
+class USBLink {
+  constructor(log) {
+    this.device = null;
+    this.epIn = 0;
+    this.epOut = 0;
+    this.ifaceNum = 0;
+    this.tid = 0;
+    this.stale = false;
+    this.log = log || (() => {});
+  }
+
+  static supported() {
+    return typeof navigator !== 'undefined' && 'usb' in navigator;
+  }
+
+  async connect() {
+    if (!USBLink.supported()) throw new Error('此浏览器不支持 WebUSB，请用桌面版 Chrome / Edge，或 Android 版 Chrome');
+
+    this.device = await navigator.usb.requestDevice({ filters: [{ vendorId: FUJI_VID }] });
+    this.dumpDevice('选中设备');
+    await this.device.open();
+    // 无条件选配置：configuration 为 null 时 interfaces 是空的，无法找端点
+    await this.device.selectConfiguration(1);
+    this.dumpDevice('已选配置');
+    this.pickInterface();
+    await this.findEndpoints();
+    this.log(`已占用接口 ${this.ifaceNum}，OUT=0x${this.epOut.toString(16)} IN=0x${this.epIn.toString(16)}`);
+  }
+
+  dumpDevice(tag) {
+    const d = this.device;
+    if (!d) return;
+    this.log(`${tag}: ${d.manufacturerName || '?'} / ${d.productName || '?'} ` +
+             `VID=0x${d.vendorId.toString(16)} PID=0x${d.productId.toString(16)} ` +
+             `serial=${d.serialNumber || 'n/a'}`);
+    const cfg = d.configuration;
+    if (!cfg) { this.log('  配置: 未选择 (null)'); return; }
+    this.log(`  配置 ${cfg.configurationValue}: ${cfg.interfaces.length} 个接口`);
+    for (const intf of cfg.interfaces) {
+      // interfaceClass / Subclass / Protocol 挂在 alternate 上，不在 USBInterface 上
+      const alt = intf.alternate;
+      const eps = alt.endpoints.map(e =>
+        `0x${e.endpointNumber.toString(16)} ${e.direction} ${e.type}`).join(', ') || '无端点';
+      this.log(`    接口 ${intf.interfaceNumber} alt=${alt.alternateSetting} ` +
+               `class=${alt.interfaceClass} sub=${alt.interfaceSubclass} proto=${alt.interfaceProtocol} → ${eps}`);
+    }
+  }
+
+  // 优先选 Still Image (class 6)；否则退回第一个同时具备 bulk IN/OUT 的接口
+  pickInterface() {
+    const cfg = this.device.configuration;
+    if (!cfg || !cfg.interfaces.length) throw new Error('设备没有可用接口，可能是线材只供电或相机未进入 USB 模式');
+    let pick = cfg.interfaces.find(i => i.alternate.interfaceClass === 6);
+    if (!pick) {
+      pick = cfg.interfaces.find(i => {
+        const eps = i.alternate.endpoints;
+        return eps.some(e => e.type === 'bulk' && e.direction === 'in') &&
+               eps.some(e => e.type === 'bulk' && e.direction === 'out');
+      });
+    }
+    this.ifaceNum = pick ? pick.interfaceNumber : 0;
+    this.log(pick && pick.alternate.interfaceClass === 6
+      ? `找到 PTP 接口 ${this.ifaceNum}（class 6 / Still Image）`
+      : `未发现 class=6 接口，退回接口 ${this.ifaceNum}`);
+  }
+
+  async findEndpoints() {
+    const cfg = this.device.configuration;
+    const intf = cfg.interfaces.find(i => i.interfaceNumber === this.ifaceNum);
+    if (!intf) throw new Error(`接口 ${this.ifaceNum} 不存在`);
+    for (const ep of intf.alternate.endpoints) {
+      if (ep.type !== 'bulk') continue;
+      if (ep.direction === 'out') this.epOut = ep.endpointNumber;
+      if (ep.direction === 'in') this.epIn = ep.endpointNumber;
+    }
+    if (!this.epOut || !this.epIn) {
+      throw new Error('该接口没有 bulk 端点对 —— 相机可能停在 CARD READER 或充电模式');
+    }
+    await this.claimWithCleanup();
+    await this.selectAlt();
+  }
+
+  /**
+   * claimInterface 返回 Promise，必须 await —— 否则接口实际未占用，
+   * 后续 selectAlternateInterface 会报 "has not been claimed"。
+   * 首次失败通常是浏览器残留的占用，释放一次再重试往往能过。
+   */
+  async claimWithCleanup() {
+    try {
+      await this.device.claimInterface(this.ifaceNum);
+      this.log(`claimInterface(${this.ifaceNum}) 成功`);
+      return;
+    } catch (e) {
+      this.log(`claimInterface 首次失败：${e.message || e}`);
+    }
+
+    this.log('尝试释放残留占用…');
+    try {
+      await this.device.releaseInterface(this.ifaceNum);
+      this.log('已释放残留占用');
+    } catch (_) {
+      this.log('没有可释放的占用');
+    }
+    await new Promise(r => setTimeout(r, 400));
+
+    try {
+      await this.device.claimInterface(this.ifaceNum);
+      this.log(`claimInterface(${this.ifaceNum}) 重试成功`);
+    } catch (e) {
+      throw new Error(
+        `接口被占用，无法获取：${e.message || e}。` +
+        '按顺序做：① 完全退出 Chrome（Cmd+Q）而不是关标签页；' +
+        '② 拔掉相机等 3 秒再插上；③ 重开 Chrome 只留一个标签页；' +
+        '④ 确认「图像捕捉」和 X RAW Studio 已退出。'
+      );
+    }
+  }
+
+  /**
+   * 选中接口的 alt setting。
+   * claimInterface 是同步返回、异步生效的，紧接着调用会撞上 Chrome 的接口状态机
+   * （"An operation that changes interface state is in progress"），失败后端点
+   * 就绑不到任何 alt setting，transferOut 会被直接拒绝。所以这里退避重试。
+   */
+  async selectAlt() {
+    let lastErr = null;
+    for (let i = 0; i < 6; i++) {
+      await new Promise(r => setTimeout(r, 60 + i * 60));
+      try {
+        await this.device.selectAlternateInterface(this.ifaceNum, 0);
+        this.log(`selectAlternateInterface(${this.ifaceNum}, 0) 成功（第 ${i + 1} 次）`);
+        return;
+      } catch (e) {
+        lastErr = e;
+        this.log(`selectAlternateInterface 第 ${i + 1} 次失败: ${e.message || e}`);
+      }
+    }
+    throw new Error('接口的 alternate setting 选不上，端点无法绑定：' +
+                    (lastErr && lastErr.message ? lastErr.message : '未知原因'));
+  }
+
+  async disconnect() {
+    if (!this.device) return;
+    try { await this.device.releaseInterface(this.ifaceNum); } catch (_) {}
+    try { await this.device.close(); } catch (_) {}
+    this.device = null;
+  }
+
+  async reset() {
+    if (!this.device) return;
+    try { await this.device.releaseInterface(this.ifaceNum); } catch (_) {}
+    try { await this.device.close(); } catch (_) {}
+    this.tid = 0;
+    this.stale = false;
+    await this.device.open();
+    await this.device.selectConfiguration(1);
+    await this.findEndpoints();
+  }
+
+  async write(bytes) {
+    let off = 0;
+    while (off < bytes.length) {
+      const slice = bytes.subarray(off, off + READ_CHUNK);
+      const r = await this.device.transferOut(this.epOut, slice);
+      if (r.status !== 'ok') throw new Error('USB 写入失败: ' + r.status);
+      off += slice.length;
+    }
+  }
+
+  async readOnce(timeout) {
+    const transfer = this.device.transferIn(this.epIn, READ_CHUNK);
+    let timer = null;
+    const timeoutP = new Promise((_, rej) => {
+      timer = setTimeout(() => rej(new Error(`读超时 ${timeout}ms —— 相机收到命令但没有回应`)), timeout);
+    });
+    try {
+      const r = await Promise.race([transfer, timeoutP]);
+      if (r.status === 'stall') {
+        // 端点被 stall 时先清除挂起状态，否则后续所有传输都会立刻失败
+        try { await this.device.clearHalt('in', this.epIn); this.log('已清除 IN 端点 stall'); } catch (_) {}
+        throw new Error('IN 端点 stall —— 相机拒绝了这次读取');
+      }
+      if (r.status !== 'ok') {
+        this.stale = true;
+        throw new Error('USB 读取状态异常: ' + r.status);
+      }
+      if (!r.data || r.data.byteLength === 0) return new Uint8Array(0);
+      return new Uint8Array(r.data.buffer, r.data.byteOffset, r.data.byteLength);
+    } catch (e) {
+      if (!/stall/.test(String(e.message))) this.stale = true;
+      throw e;
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  // 读完一个完整容器；跳过零长度包（ZLP），直到凑够 header 里声明的长度
+  async readContainer(timeout) {
+    let buf = null;
+    for (let guard = 0; guard < 64; guard++) {
+      const chunk = await this.readOnce(timeout);
+      if (chunk.length === 0) continue;
+      buf = buf ? concatBytes([buf, chunk]) : chunk;
+      if (buf.length >= 4) {
+        const total = new DataView(buf.buffer, buf.byteOffset, 4).getUint32(0, true);
+        if (total > 0 && buf.length >= total) return unpackContainer(buf);
+      }
+    }
+    throw new Error('容器读取失败：未凑够声明的长度');
+  }
+
+  // 命令 → [数据] → 响应；中途插入的事件容器会被跳过
+  async command(opcode, params = [], timeout = 12000) {
+    if (this.stale) throw new Error('USB 连接已失效（上一次传输超时），请断开后重新连接相机');
+    const tid = ++this.tid;
+    this.log(`→ op 0x${opcode.toString(16)} tid=${tid} p=[${params.join(',')}]`);
+    await this.write(packContainer(CONTAINER.Command, opcode, tid, params, new Uint8Array(0)));
+
+    let data = new Uint8Array(0);
+    for (let guard = 0; guard < 8; guard++) {
+      const resp = await this.readContainer(timeout);
+      if (resp.type === CONTAINER.Event) {
+        this.log(`  ← 事件 0x${resp.code.toString(16)}，跳过`);
+        continue;
+      }
+      if (resp.type === CONTAINER.Data) {
+        data = resp.data;
+        this.log(`  ← 数据 ${data.length} B`);
+        continue;
+      }
+      if (resp.type === CONTAINER.Response) {
+        this.log(`  ← resp 0x${resp.code.toString(16)} ${RESP[resp.code] || '未知'} data=${data.length} B`);
+        return { code: resp.code, params: resp.params, data };
+      }
+      this.log(`  ← 未知容器类型 0x${resp.type.toString(16)}，跳过`);
+    }
+    throw new Error('响应解析异常：连续收到非预期容器');
+  }
+
+  // 命令 + 上行数据 → 响应
+  async commandWithData(opcode, params, data, timeout = 20000) {
+    const tid = ++this.tid;
+    await this.write(packContainer(CONTAINER.Command, opcode, tid, params, new Uint8Array(0)));
+    await this.write(packContainer(CONTAINER.Data, opcode, tid, [], data));
+    const resp = await this.readContainer(timeout);
+    if (resp.type !== CONTAINER.Response) throw new Error('预期 RESPONSE');
+    return { code: resp.code, params: resp.params };
+  }
+
+  fireCloseSession() {
+    if (!this.device) return;
+    try {
+      this.write(packContainer(CONTAINER.Command, OP.CloseSession, ++this.tid, [], new Uint8Array(0)));
+    } catch (_) {}
+  }
+}
+
+/* ============================================================
+   富士相机会话
+   ============================================================ */
+class FujiSession {
+  constructor(link) {
+    this.link = link;
+    this.q = new SerialQueue();
+    this.open = false;
+    this.model = '';
+    this.operations = [];
+  }
+
+  call(opcode, params, timeout) {
+    return this.q.run(() => this.link.command(opcode, params, timeout));
+  }
+
+  async connect() {
+    await this.link.connect();
+
+    // OpenSession 必须是会话里的第一个事务（tid 从 1 开始），
+    // 所以不能先发 GetDeviceInfo 占掉 tid=1，否则相机会回 ParameterNotSupported。
+    this.link.log('开始 OpenSession（会话首个事务，tid=1）');
+    try {
+      await this.openSession();
+    } catch (e) {
+      this.link.log('OpenSession 失败：' + (e.message || e));
+      this.link.log('做一次 GetDeviceInfo 探活，判断 USB 链路本身是否正常…');
+      try {
+        const info = await this.deviceInfo();
+        this.link.log(`探活成功：${info.manufacturer} ${info.model} fw=${info.version}`);
+        this.link.log('→ USB 链路正常，问题出在 PTP 会话参数，不是硬件');
+      } catch (e2) {
+        this.link.log('探活也失败：' + (e2.message || e2));
+      }
+      throw e;
+    }
+
+    try {
+      const info = await this.deviceInfo();
+      this.model = info.model;
+      this.operations = info.operations;
+      this.link.log(`设备：${info.manufacturer} ${info.model} fw=${info.version}`);
+      this.link.log(`相机报告支持 ${info.operations.length} 项操作`);
+      const KEY = {
+        0x1004: 'GetStorageIDs', 0x1007: 'GetObjectHandles',
+        0x1008: 'GetObjectInfo', 0x1009: 'GetObject',
+        0x100A: 'GetThumb', 0x101B: 'GetPartialObject',
+      };
+      for (const [op, name] of Object.entries(KEY)) {
+        const has = info.operations.includes(Number(op));
+        this.link.log(`  ${name} (0x${Number(op).toString(16)}): ${has ? '支持' : '不支持'}`);
+      }
+    } catch (_) {
+      this.model = this.link.device.productName || 'Fujifilm';
+    }
+    return this.model;
+  }
+
+  async openSession() {
+    // 每次尝试都把事务号归零，保证 OpenSession 是 tid=1
+    const trySession = async (sid) => {
+      this.link.tid = 0;
+      return (await this.call(OP.OpenSession, [sid])).code;
+    };
+
+    let code = await trySession(1);
+    if (code === 0x2001) { this.open = true; return; }
+
+    if (code === 0x201E) {
+      // 上一次会话没关干净，清掉重来
+      this.link.log('会话已存在，先 CloseSession 再重置 USB');
+      try { await this.call(OP.CloseSession, []); } catch (_) {}
+      await this.q.run(() => this.link.reset());
+      code = await trySession(1);
+      if (code === 0x2001) { this.open = true; return; }
+    }
+
+    if (code === 0x2006) {
+      // 少数机身要求 SessionID 为 0
+      this.link.log('SessionID=1 被拒（ParameterNotSupported），改用 0 重试');
+      code = await trySession(0);
+      if (code === 0x2001) { this.open = true; return; }
+    }
+
+    throw new Error(`OpenSession 失败：${RESP[code] || '未知'} (0x${code.toString(16)})`);
+  }
+
+  async closeSession() {
+    if (!this.open) return;
+    try { await this.call(OP.CloseSession, []); } catch (_) {}
+    this.open = false;
+  }
+
+  async deviceInfo() {
+    const { code, data } = await this.call(OP.GetDeviceInfo, []);
+    if (code !== 0x2001) throw new Error('GetDeviceInfo 失败');
+    const r = new Reader(data);
+    r.u16(); r.u32(); r.u16(); r.str(); r.u16();
+    const operations = r.u16array();
+    r.u16array();                 // EventsSupported
+    const properties = r.u16array();
+    r.u16array();                 // CaptureFormats
+    r.u16array();                 // ImageFormats
+    const manufacturer = r.str();
+    const model = r.str();
+    const version = r.str();
+    const serial = r.str();
+    return { manufacturer, model, version, serial, operations, properties };
+  }
+
+  async storageIDs() {
+    const { code, data } = await this.call(OP.GetStorageIDs, []);
+    if (code !== 0x2001) throw new Error('GetStorageIDs 失败：' + (RESP[code] || code));
+    return new Reader(data).u32array();
+  }
+
+  async storageInfo(id) {
+    const { code, data } = await this.call(OP.GetStorageInfo, [id]);
+    if (code !== 0x2001) return { desc: '存储 ' + id, maxCap: 0, free: 0, images: 0 };
+    const r = new Reader(data);
+    r.u16();                       // StorageType
+    r.u16();                       // FilesystemType
+    r.u16();                       // AccessCapability
+    const maxCap = r.u64();        // MaxCapability
+    const free = r.u64();          // FreeSpaceInBytes
+    const images = r.u32();        // FreeSpaceInImages
+    const desc = r.str();          // StorageDescription
+    r.str();                       // VolumeLabel
+    return { desc: desc || '存储 ' + id, maxCap, free, images };
+  }
+
+  async objectHandles(storageID, format = 0, parent = 0) {
+    const { code, data } = await this.call(OP.GetObjectHandles, [storageID, format, parent]);
+    if (code !== 0x2001) throw new Error('GetObjectHandles 失败：' + (RESP[code] || code));
+    return new Reader(data).u32array();
+  }
+
+  /**
+   * 递归遍历存储，返回所有文件（不含文件夹）的 ObjectInfo。
+   *
+   * 不能指望 ParentObjectHandle=0xFFFFFFFF 让相机递归返回全部 ——
+   * 富士只返回根目录的直接子项（通常就一个 DCIM 文件夹）。
+   * 所以这里手动做广度遍历：列目录 → 遇到 Association 就入队 → 直到没有子目录。
+   * 顺便把 ObjectInfo 一起读掉，避免外层重复请求。
+   */
+  async listAllObjects(storageID, onProgress) {
+    const files = [];
+    const queue = [0];            // 0 = 根目录
+    const visited = new Set();
+    let folders = 0;
+
+    while (queue.length) {
+      const parent = queue.shift();
+      if (visited.has(parent)) continue;
+      visited.add(parent);
+
+      let handles;
+      try {
+        handles = await this.objectHandles(storageID, 0, parent);
+      } catch (e) {
+        this.link.log(`列目录 0x${parent.toString(16)} 失败：${e.message || e}`);
+        continue;
+      }
+      this.link.log(`目录 0x${parent.toString(16)}: ${handles.length} 个对象`);
+
+      for (const h of handles) {
+        const info = await this.objectInfo(h);
+        if (!info || !info.filename) continue;
+        if (info.format === 0x3001) {   // Association = 文件夹
+          folders++;
+          queue.push(h);
+        } else {
+          files.push(info);
+        }
+        if (onProgress) onProgress(files.length, folders);
+      }
+    }
+
+    this.link.log(`遍历完成：${folders} 个文件夹，${files.length} 个文件`);
+    return files;
+  }
+
+  async objectInfo(handle) {
+    const { code, data } = await this.call(OP.GetObjectInfo, [handle]);
+    if (code !== 0x2001) return null;
+    const r = new Reader(data);
+    const storageID = r.u32();
+    const format = r.u16();
+    const protection = r.u16();
+    const size = r.u32();
+    r.u16();                    // ThumbFormat
+    const thumbSize = r.u32();
+    r.u32(); r.u32();           // ThumbPix W/H
+    const w = r.u32();
+    const h = r.u32();
+    r.u32();                    // BitDepth
+    const parent = r.u32();
+    r.u16(); r.u32(); r.u32();  // AssociationType / Desc / Sequence
+    const filename = r.str();
+    const captureDate = r.str();
+    const modDate = r.str();
+    return { handle, storageID, format, size, thumbSize, width: w, height: h, parent, filename, captureDate, modDate };
+  }
+
+  async thumb(handle) {
+    const { code, data } = await this.call(OP.GetThumb, [handle], 12000);
+    if (code !== 0x2001 || data.length === 0) return null;
+    return data;
+  }
+
+  async partialObject(handle, offset, maxBytes) {
+    const { code, data } = await this.call(OP.GetPartialObject, [handle, offset, maxBytes], 25000);
+    if (code !== 0x2001) throw new Error('GetPartialObject 失败：' + (RESP[code] || code));
+    return data;
+  }
+
+  async fullObject(handle) {
+    const { code, data } = await this.call(OP.GetObject, [handle], 60000);
+    if (code !== 0x2001) throw new Error('GetObject 失败：' + (RESP[code] || code));
+    return data;
+  }
+}
+
+/* ============================================================
+   界面
+   ============================================================ */
+const $ = (id) => document.getElementById(id);
+const ui = {
+  dot: $('dot'), statusText: $('statusText'), phase: $('phase'), bar: $('bar'), progress: $('progress'),
+  btnConnect: $('btnConnect'), btnDisconnect: $('btnDisconnect'),
+  selStorage: $('selStorage'), selFilter: $('selFilter'),
+  btnAll: $('btnAll'), btnNone: $('btnNone'), btnDownload: $('btnDownload'),
+  countText: $('countText'), grid: $('grid'), empty: $('empty'), supportWarn: $('supportWarn'),
+  logToggle: $('logToggle'), logPre: $('logPre'), logCount: $('logCount'),
+  logCopy: $('logCopy'), logClear: $('logClear'),
+  lightbox: $('lightbox'), lbImg: $('lbImg'), lbLoading: $('lbLoading'),
+  lbMeta: $('lbMeta'), lbClose: $('lbClose'), lbStrip: $('lbStrip'),
+  lbSelect: $('lbSelect'), lbSelectText: $('lbSelectText'),
+};
+
+let session = null;
+let items = [];          // { handle, filename, size, format, kind, width, height, selected, thumbUrl }
+let busy = false;
+
+/* ---- 诊断日志 ---- */
+const logLines = [];
+function diag(msg) {
+  const d = new Date();
+  const stamp = d.toTimeString().slice(0, 8) + '.' + String(d.getMilliseconds()).padStart(3, '0');
+  logLines.push(`${stamp}  ${msg}`);
+  if (logLines.length > 300) logLines.shift();
+  const pre = document.getElementById('logPre');
+  if (pre) pre.textContent = logLines.join('\n');
+  const cnt = document.getElementById('logCount');
+  if (cnt) cnt.textContent = logLines.length ? `(${logLines.length})` : '';
+  console.log('[fuji]', msg);
+}
+
+/* ---- 日志面板开关 ---- */
+let logOpen = false;
+function setLogOpen(open) {
+  logOpen = open;
+  ui.logPre.hidden = !open;
+  const caret = ui.logToggle.querySelector('.caret');
+  if (caret) caret.textContent = open ? '▾' : '▸';
+}
+ui.logToggle.addEventListener('click', () => setLogOpen(!logOpen));
+ui.logCopy.addEventListener('click', async () => {
+  if (!logLines.length) { setPhase('日志是空的'); return; }
+  try {
+    await navigator.clipboard.writeText(logLines.join('\n'));
+    setPhase('日志已复制到剪贴板');
+  } catch (_) {
+    setPhase('复制失败，请手动选中日志内容');
+  }
+});
+ui.logClear.addEventListener('click', () => {
+  logLines.length = 0;
+  ui.logPre.textContent = '';
+  ui.logCount.textContent = '';
+  setPhase('日志已清空');
+});
+
+function setStatus(text, state = '') {
+  ui.statusText.textContent = text;
+  ui.dot.className = 'dot' + (state ? ' ' + state : '');
+}
+function setPhase(text) { ui.phase.textContent = text; }
+function setBar(ratio) { ui.bar.style.width = Math.max(0, Math.min(1, ratio)) * 100 + '%'; }
+function setProgress(text) { ui.progress.textContent = text; }
+
+function fmtSize(n) {
+  if (!n) return '0 B';
+  if (n < 1024) return n + ' B';
+  if (n < 1048576) return (n / 1024).toFixed(0) + ' KB';
+  return (n / 1048576).toFixed(1) + ' MB';
+}
+function fmtDate(s) {
+  // PTP 日期形如 20260312T141530 → 短格式 03-12 14:15
+  const m = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})/.exec(s || '');
+  if (!m) return '';
+  return `${m[2]}-${m[3]} ${m[4]}:${m[5]}`;
+}
+
+function refreshCount() {
+  const n = items.filter(i => i.selected).length;
+  ui.btnDownload.disabled = busy || n === 0;
+  ui.btnAll.disabled = busy || items.length === 0;
+  ui.btnNone.disabled = busy || n === 0;
+  ui.countText.textContent = items.length
+    ? `${items.length} 个文件 · 已选 ${n} · ${fmtSize(items.filter(i => i.selected).reduce((s, i) => s + i.size, 0))}`
+    : '';
+}
+
+function renderGrid() {
+  const filter = ui.selFilter.value;
+  const shown = items.filter(it => filter === 'all' || it.kind === filter);
+  ui.grid.innerHTML = '';
+
+  if (!shown.length) {
+    ui.grid.hidden = true;
+    ui.empty.hidden = false;
+    return;
+  }
+  ui.grid.hidden = false;
+  ui.empty.hidden = true;
+
+  const frag = document.createDocumentFragment();
+  for (const it of shown) {
+    const f = formatOf(it.format);
+    const card = document.createElement('div');
+    card.className = 'card' + (it.selected ? ' sel' : '');
+    card.dataset.handle = String(it.handle);
+    card.title = [
+      it.filename || '(无名)',
+      it.width && it.height ? `${it.width} × ${it.height}` : '',
+      it.date || '',
+      f.label,
+      fmtSize(it.size),
+    ].filter(Boolean).join(' · ');
+    card.innerHTML = `
+      <div class="thumb">
+        <svg class="phicon" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.3"
+             stroke-linecap="round" stroke-linejoin="round">
+          <rect x="4" y="7" width="24" height="18" rx="2.5"/>
+          <circle cx="11" cy="13" r="1.7"/>
+          <path d="M5 22.5 12 16l5 4.2 3.8-3 6.2 5.3"/>
+        </svg>
+      </div>
+      <div class="meta">
+        <div class="name">${it.filename || '(无名)'}</div>
+        <div class="sub"><span>${it.date || f.label}</span><span>${fmtSize(it.size)}</span></div>
+      </div>
+      <div class="tick"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6.2 4.7 9 10 3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+      ${f.kind === 'raw' ? '<span class="badge">RAW</span>' : f.kind === 'video' ? '<span class="badge">VIDEO</span>' : ''}
+    `;
+    card.addEventListener('click', () => {
+      if (busy) return;
+      it.selected = !it.selected;
+      card.classList.toggle('sel', it.selected);
+      refreshCount();
+    });
+    card.addEventListener('dblclick', () => {
+      if (busy) return;
+      openLightbox(it);
+    });
+    frag.appendChild(card);
+  }
+  ui.grid.appendChild(frag);
+  refreshCount();
+  observeThumbs(shown);
+}
+
+let thumbObserver = null;
+function observeThumbs(shown) {
+  if (thumbObserver) thumbObserver.disconnect();
+  const targets = new Map();
+  for (const card of ui.grid.children) targets.set(card, Number(card.dataset.handle));
+  thumbObserver = new IntersectionObserver((entries) => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      const card = e.target;
+      thumbObserver.unobserve(card);
+      const handle = Number(card.dataset.handle);
+      loadThumb(card, handle);
+    }
+  }, { root: document.getElementById('main'), rootMargin: '300px' });
+  for (const card of ui.grid.children) thumbObserver.observe(card);
+}
+
+const thumbCache = new Map();
+async function loadThumb(card, handle) {
+  const holder = card.querySelector('.thumb');
+  if (!holder) return;
+  try {
+    if (thumbCache.has(handle)) {
+      applyThumb(holder, thumbCache.get(handle));
+      return;
+    }
+    const bytes = await session.thumb(handle);
+    if (!bytes) return;
+    const url = URL.createObjectURL(new Blob([bytes], { type: 'image/jpeg' }));
+    thumbCache.set(handle, url);
+    applyThumb(holder, url);
+  } catch (_) {
+    // 缩略图失败不影响主流程
+  }
+}
+function applyThumb(holder, url) {
+  if (holder.querySelector('img')) return;
+  const img = document.createElement('img');
+  img.loading = 'lazy';
+  img.src = url;
+  img.onload = () => { const ph = holder.querySelector('.phicon'); if (ph) ph.remove(); };
+  holder.appendChild(img);
+}
+
+/* ============================================================
+   大图预览（含缩略图导航 / 滚轮翻页）
+   ============================================================ */
+let lbUrl = null;
+let lbToken = 0;
+let lbList = [];        // 当前筛选下的可预览列表
+let lbIndex = -1;
+
+/** 按当前筛选构建缩略图条 */
+function buildStrip() {
+  ui.lbStrip.innerHTML = '';
+  const frag = document.createDocumentFragment();
+  lbList.forEach((it, i) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'lb-thumb';
+    btn.title = it.filename;
+    const cached = thumbCache.get(it.handle);
+    if (cached) {
+      const img = document.createElement('img');
+      img.src = cached;
+      img.loading = 'lazy';
+      img.alt = '';
+      btn.appendChild(img);
+    } else {
+      const f = formatOf(it.format);
+      const ph = document.createElement('span');
+      ph.className = 'ph';
+      ph.textContent = f.kind === 'raw' ? 'RAF' : f.kind === 'video' ? 'VID' : (f.label === 'JPEG' ? 'JPG' : f.label);
+      btn.appendChild(ph);
+    }
+    btn.addEventListener('click', (e) => { e.stopPropagation(); showAt(i); });
+    if (it.selected) btn.classList.add('sel');
+    frag.appendChild(btn);
+  });
+  ui.lbStrip.appendChild(frag);
+}
+
+/** 同步"加入下载"按钮的外观 */
+function syncSelectButton(it) {
+  const on = !!it.selected;
+  ui.lbSelect.classList.toggle('on', on);
+  ui.lbSelectText.textContent = on ? '已选中' : '加入下载';
+}
+
+/** 把选中状态同步回网格卡片（该项可能因筛选而不在 DOM 里，忽略即可） */
+function syncGridCard(it) {
+  const card = ui.grid.querySelector(`.card[data-handle="${it.handle}"]`);
+  if (card) card.classList.toggle('sel', it.selected);
+}
+
+/** 切换当前这一张的选中状态 */
+function toggleCurrent() {
+  if (lbIndex < 0 || !lbList[lbIndex]) return;
+  const it = lbList[lbIndex];
+  it.selected = !it.selected;
+  syncSelectButton(it);
+  syncGridCard(it);
+  const stripItem = ui.lbStrip.children[lbIndex];
+  if (stripItem) stripItem.classList.toggle('sel', it.selected);
+  refreshCount();
+}
+
+/** 跳到第 index 张 */
+function showAt(index) {
+  if (!lbList.length || index < 0 || index >= lbList.length) return;
+  lbIndex = index;
+  const it = lbList[index];
+  const f = formatOf(it.format);
+
+  // 缩略图条高亮 + 跟随滚动
+  const kids = ui.lbStrip.children;
+  for (let i = 0; i < kids.length; i++) kids[i].classList.toggle('active', i === index);
+  if (kids[index]) kids[index].scrollIntoView({ block: 'nearest', inline: 'nearest' });
+
+  syncSelectButton(it);
+
+  const picked = lbList.filter(x => x.selected).length;
+  ui.lbMeta.textContent = [
+    `${index + 1} / ${lbList.length}`,
+    it.filename,
+    it.width && it.height ? `${it.width} × ${it.height}` : '',
+    fmtSize(it.size),
+    f.label,
+    picked ? `已选 ${picked}` : '',
+  ].filter(Boolean).join('　·　');
+
+  if (lbUrl) { URL.revokeObjectURL(lbUrl); lbUrl = null; }
+
+  const thumb = thumbCache.get(it.handle);
+  if (thumb) {
+    ui.lbImg.src = thumb;
+    ui.lbImg.style.opacity = '1';
+  } else {
+    ui.lbImg.removeAttribute('src');
+    ui.lbImg.style.opacity = '0';
+  }
+
+  if (f.kind !== 'image') {
+    ui.lbLoading.hidden = false;
+    ui.lbLoading.textContent = f.kind === 'raw'
+      ? 'RAW 浏览器无法直接解码，这里只显示缩略图'
+      : '该格式不支持预览';
+    return;
+  }
+
+  const token = ++lbToken;
+  ui.lbLoading.hidden = false;
+  ui.lbLoading.textContent = '加载原图…';
+
+  fetchObject(it, (got, total) => {
+    if (token !== lbToken) return;
+    const pct = total ? Math.round(got / total * 100) : 0;
+    ui.lbLoading.textContent = `加载原图… ${pct}%　${fmtSize(got)} / ${fmtSize(total)}`;
+  }).then(blob => {
+    if (token !== lbToken) return;
+    if (lbUrl) URL.revokeObjectURL(lbUrl);
+    lbUrl = URL.createObjectURL(blob);
+    ui.lbImg.src = lbUrl;
+    ui.lbImg.style.opacity = '1';
+    ui.lbLoading.hidden = true;
+  }).catch(err => {
+    if (token !== lbToken) return;
+    ui.lbLoading.textContent = '原图加载失败：' + (err.message || err);
+  });
+}
+
+function openLightbox(it) {
+  const filter = ui.selFilter.value;
+  let list = items.filter(i => filter === 'all' || i.kind === filter);
+  let idx = list.findIndex(x => x.handle === it.handle);
+  if (idx < 0) { list = [it]; idx = 0; }
+  lbList = list;
+
+  ui.lightbox.hidden = false;
+  document.body.style.overflow = 'hidden';
+  document.getElementById('main').style.overflow = 'hidden';   // 挡住滚轮带动背景网格
+
+  buildStrip();
+  showAt(idx);
+}
+
+function closeLightbox() {
+  lbToken++;
+  lbList = [];
+  lbIndex = -1;
+  ui.lightbox.hidden = true;
+  document.body.style.overflow = '';
+  document.getElementById('main').style.overflow = '';
+  ui.lbStrip.innerHTML = '';
+  ui.lbImg.removeAttribute('src');
+  ui.lbImg.style.opacity = '0';
+  ui.lbLoading.hidden = true;
+  if (lbUrl) { URL.revokeObjectURL(lbUrl); lbUrl = null; }
+}
+
+ui.lbSelect.addEventListener('click', (e) => {
+  e.stopPropagation();
+  toggleCurrent();
+});
+
+ui.lbClose.addEventListener('click', closeLightbox);
+ui.lightbox.addEventListener('click', (e) => {
+  if (e.target === ui.lightbox || e.target.classList.contains('lb-main') ||
+      e.target.classList.contains('lb-stage')) closeLightbox();
+});
+
+// 滚轮翻页，170ms 节流避免一次滚动跳好几张
+let wheelLock = false;
+ui.lightbox.addEventListener('wheel', (e) => {
+  e.preventDefault();
+  if (wheelLock || Math.abs(e.deltaY) < 2) return;
+  wheelLock = true;
+  setTimeout(() => { wheelLock = false; }, 170);
+  showAt(lbIndex + (e.deltaY > 0 ? 1 : -1));
+}, { passive: false });
+
+document.addEventListener('keydown', (e) => {
+  if (ui.lightbox.hidden) return;
+  if (e.key === 'Escape') { closeLightbox(); return; }
+  if (e.key === ' ' || e.code === 'Space') { e.preventDefault(); toggleCurrent(); return; }
+  if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { e.preventDefault(); showAt(lbIndex + 1); }
+  else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { e.preventDefault(); showAt(lbIndex - 1); }
+});
+
+/* ============================================================
+   连接流程
+   ============================================================ */
+async function connect() {
+  if (!USBLink.supported()) {
+    setStatus('浏览器不支持 WebUSB', '');
+    ui.supportWarn.hidden = false;
+    ui.supportWarn.innerHTML = '<b>无法使用：</b>当前浏览器没有 WebUSB。请改用桌面版 Chrome / Edge，或 Android 版 Chrome（Safari 与 Firefox 均不支持）。';
+    return;
+  }
+
+  busy = true;
+  ui.btnConnect.disabled = true;
+  setStatus('正在连接…', 'busy');
+  setPhase('打开 USB 设备');
+
+  try {
+    session = new FujiSession(new USBLink(diag));
+    const model = await session.connect();
+    setStatus(model || '已连接', 'on');
+    setPhase('读取存储卡');
+    setBar(0);
+
+    const stores = await session.storageIDs();
+    diag(`发现 ${stores.length} 块存储：${stores.map(s => '0x' + s.toString(16)).join(', ')}`);
+    for (const id of stores) {
+      try {
+        const si = await session.storageInfo(id);
+        diag(`  存储 0x${id.toString(16)}: "${si.desc}" | 容量 ${fmtSize(si.maxCap)} | ` +
+             `剩余 ${fmtSize(si.free)} | 可拍 ${si.images} 张`);
+      } catch (e) {
+        diag(`  存储 0x${id.toString(16)}: 读信息失败 ${e.message || e}`);
+      }
+    }
+    ui.selStorage.innerHTML = '';
+    if (!stores.length) {
+      ui.selStorage.innerHTML = '<option>无存储卡</option>';
+      setPhase('相机里没有可读存储卡');
+      busy = false;
+      ui.btnConnect.disabled = false;
+      return;
+    }
+    stores.forEach((id, i) => {
+      const o = document.createElement('option');
+      o.value = String(id);
+      o.textContent = stores.length === 1 ? '存储卡' : `存储卡 ${i + 1}`;
+      ui.selStorage.appendChild(o);
+    });
+
+    ui.btnDisconnect.disabled = false;
+    ui.selStorage.disabled = false;
+    ui.selFilter.disabled = false;
+
+    // 自动挑一块有内容的存储：第一块常常是空的内部存储
+    let chosen = stores[0];
+    const onWalk = (n, d) => setPhase(`遍历目录：${d} 个文件夹 / ${n} 个文件`);
+    let infos = await session.listAllObjects(chosen, onWalk);
+    if (!infos.length) {
+      for (const id of stores.slice(1)) {
+        diag(`存储 0x${chosen.toString(16)} 是空的，改试 0x${id.toString(16)}`);
+        const got = await session.listAllObjects(id, onWalk);
+        if (got.length) { chosen = id; infos = got; break; }
+      }
+    }
+    ui.selStorage.value = String(chosen);
+    await loadStorage(chosen, infos);
+  } catch (err) {
+    console.error(err);
+    const msg = String(err && err.message || err);
+    diag('连接失败：' + msg);
+    setStatus('连接失败', '');
+    setPhase('连接失败');
+    ui.supportWarn.hidden = false;
+    ui.supportWarn.innerHTML =
+      `<b>连接失败：</b>${msg}<br><br>` +
+      '下面的诊断日志记录了每一步的耗时和相机的响应码，展开可以看到卡在哪一层。' +
+      '如果日志里只有 <code>→ op 0x1001</code> 而没有 <code>← resp</code>，说明相机根本没回数据，' +
+      '优先怀疑设备被系统守护进程占用，或相机不在 PTP 模式。';
+    setLogOpen(true);
+    ui.supportWarn.scrollIntoView({ block: 'nearest' });
+    if (session) { try { await session.closeSession(); } catch (_) {} }
+    if (session) { try { await session.link.disconnect(); } catch (_) {} }
+    session = null;
+    ui.btnDisconnect.disabled = true;
+  } finally {
+    busy = false;
+    ui.btnConnect.disabled = false;
+    refreshCount();
+  }
+}
+
+async function loadStorage(storageID, preloaded) {
+  busy = true;
+  ui.btnDownload.disabled = true;
+  setPhase('枚举文件');
+  setBar(0);
+  items = [];
+  for (const url of thumbCache.values()) URL.revokeObjectURL(url);
+  thumbCache.clear();
+
+  try {
+    const infos = (preloaded && preloaded.length)
+      ? preloaded
+      : await session.listAllObjects(storageID);
+    if (!infos.length) {
+      const canList = session.operations.includes(0x1007);
+      setPhase(canList ? '相机报告：该存储为空' : '该模式不支持列文件');
+      ui.supportWarn.hidden = false;
+      ui.supportWarn.innerHTML = canList
+        ? '<b>相机说这个存储里没有对象。</b><br><br>' +
+          '`GetObjectHandles` 是支持的，也返回了 OK，但对象数为 0。可能原因：' +
+          '① 卡里确实没照片；② 相机还在 `USB RAW CONV./BACKUP RESTORE` 模式（该模式即便支持命令也不列照片）。' +
+          '把 <b>连接模式</b> 切成 <b>USB CARD READER</b>，<b>拔线重插</b>后再连。'
+        : '<b>这个连接模式不支持列文件。</b><br><br>' +
+          '相机报告的 `OperationsSupported` 里没有 `GetObjectHandles`（0x1007），' +
+          '说明当前模式（多半是 `USB RAW CONV./BACKUP RESTORE`）只开放 RAW 转换和备份还原。' +
+          '把 <b>连接模式</b> 切成 <b>USB CARD READER</b>，<b>拔线重插</b>后再连。';
+      setLogOpen(true);
+      ui.grid.hidden = true;
+      ui.empty.hidden = false;
+      busy = false;
+      refreshCount();
+      return;
+    }
+
+    setPhase(`已找到 ${infos.length} 个文件`);
+    setBar(1);
+    const out = infos.map(info => {
+      const f = formatOf(info.format);
+      return {
+        handle: info.handle,
+        filename: info.filename,
+        size: info.size,
+        format: info.format,
+        kind: f.kind,
+        width: info.width,
+        height: info.height,
+        date: fmtDate(info.captureDate),
+        selected: false,
+      };
+    });
+
+    // 新的在前
+    out.sort((a, b) => b.handle - a.handle);
+    items = out;
+    setPhase(`共 ${items.length} 个文件`);
+    renderGrid();
+  } catch (err) {
+    console.error(err);
+    setPhase(String(err && err.message || err));
+  } finally {
+    busy = false;
+    refreshCount();
+  }
+}
+
+/* ============================================================
+   下载
+   ============================================================ */
+async function downloadSelected() {
+  const picked = items.filter(i => i.selected);
+  if (!picked.length) return;
+
+  busy = true;
+  refreshCount();
+  ui.btnDownload.disabled = true;
+
+  // 优先用目录选择器，避免逐张弹保存框
+  let dirHandle = null;
+  if (window.showDirectoryPicker) {
+    try {
+      dirHandle = await window.showDirectoryPicker({ mode: 'readwrite', id: 'fuji-transfer' });
+    } catch (_) {
+      dirHandle = null;   // 用户取消 → 回退到逐张下载
+    }
+  }
+
+  let done = 0;
+  let failed = 0;
+
+  for (const it of picked) {
+    const label = `${done + failed + 1} / ${picked.length}`;
+    try {
+      setPhase(`下载 ${it.filename} (${label})`);
+      const blob = await fetchObject(it, (got, total) => {
+        setBar(total ? got / total : 0);
+        setProgress(fmtSize(got) + ' / ' + fmtSize(total));
+      });
+      await saveBlob(blob, it.filename, dirHandle);
+      done++;
+    } catch (err) {
+      console.error(it.filename, err);
+      failed++;
+      setPhase(`失败：${it.filename} — ${err.message || err}`);
+    }
+    setBar((done + failed) / picked.length);
+  }
+
+  setPhase(failed ? `完成 ${done} 个，失败 ${failed} 个` : `已下载 ${done} 个文件`);
+  setProgress('');
+  busy = false;
+  refreshCount();
+}
+
+const PART_CHUNK = 1024 * 1024;   // 1 MB / 次
+
+async function fetchObject(it, onProgress) {
+  const total = it.size || 0;
+  const canPartial = session.operations.includes(0x101B);
+  const parts = [];
+  let got = 0;
+
+  // 相机不支持 GetPartialObject 时直接整包读，避免每次都先失败一次
+  if (canPartial && total > 0) {
+    while (got < total) {
+      const want = Math.min(PART_CHUNK, total - got);
+      const chunk = await session.partialObject(it.handle, got, want);
+      if (!chunk || chunk.length === 0) break;
+      parts.push(chunk);
+      got += chunk.length;
+      onProgress(got, total);
+    }
+    if (parts.length) return new Blob(parts);
+  }
+
+  const whole = await session.fullObject(it.handle);
+  onProgress(whole.length, whole.length);
+  return new Blob([whole]);
+}
+
+async function saveBlob(blob, name, dirHandle) {
+  const safe = (name || 'IMG').replace(/[/\\:*?"<>|]/g, '_');
+  if (dirHandle) {
+    const fh = await dirHandle.getFileHandle(safe, { create: true });
+    const w = await fh.createWritable();
+    await w.write(blob);
+    await w.close();
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = safe;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 90000);
+}
+
+/* ============================================================
+   事件绑定
+   ============================================================ */
+ui.btnConnect.addEventListener('click', connect);
+
+ui.btnDisconnect.addEventListener('click', async () => {
+  if (!session) return;
+  busy = true;
+  setPhase('正在断开');
+  try { await session.closeSession(); } catch (_) {}
+  try { await session.link.disconnect(); } catch (_) {}
+  session = null;
+  items = [];
+  for (const url of thumbCache.values()) URL.revokeObjectURL(url);
+  thumbCache.clear();
+  ui.grid.innerHTML = '';
+  ui.grid.hidden = true;
+  ui.empty.hidden = false;
+  ui.selStorage.innerHTML = '<option>未连接</option>';
+  ui.selStorage.disabled = true;
+  ui.selFilter.disabled = true;
+  ui.btnDisconnect.disabled = true;
+  ui.btnConnect.disabled = false;
+  ui.countText.textContent = '';
+  setBar(0);
+  setProgress('');
+  setPhase('就绪');
+  setStatus('未连接', '');
+  busy = false;
+});
+
+ui.selStorage.addEventListener('change', () => {
+  if (!session || busy) return;
+  loadStorage(Number(ui.selStorage.value));
+});
+
+ui.selFilter.addEventListener('change', () => { if (!busy) renderGrid(); });
+
+ui.btnAll.addEventListener('click', () => {
+  if (busy) return;
+  const filter = ui.selFilter.value;
+  for (const it of items) if (filter === 'all' || it.kind === filter) it.selected = true;
+  renderGrid();
+});
+
+ui.btnNone.addEventListener('click', () => {
+  if (busy) return;
+  for (const it of items) it.selected = false;
+  renderGrid();
+});
+
+ui.btnDownload.addEventListener('click', downloadSelected);
+
+window.addEventListener('beforeunload', () => {
+  if (session && session.open) session.link.fireCloseSession();
+});
+
+// 启动自检
+if (!USBLink.supported()) {
+  ui.supportWarn.hidden = false;
+  ui.supportWarn.innerHTML =
+    '<b>当前浏览器不支持 WebUSB。</b>请用桌面版 Chrome / Edge，或 Android 版 Chrome 打开本页（需要 https 或 localhost）。Safari 与 Firefox 均未实现该接口。';
+  ui.btnConnect.disabled = true;
+}
+</script>
+</body>
+</html>
