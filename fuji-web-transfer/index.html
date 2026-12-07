@@ -6,30 +6,60 @@
 <title>富士相机无线传图 · WebUSB</title>
 <style>
   :root {
-    --bg: #faf9f7;
-    --panel: #ffffff;
-    --line: #e6e3de;
-    --text: #1c1a17;
-    --dim: #6f6a63;
-    --accent: #c8452f;
-    --accent-dim: #a8371f;
-    --ok: #2f7d5c;
-    --warn: #a8681a;
-    --err: #b3342a;
-    --radius: 10px;
+    color-scheme: light;
+
+    /* 亮色：白底 + 蓝色渐变晕染，与鸿蒙版一致 */
+    --bg: #F5F7FC;
+    --bg-alt: #FFFFFF;
+    --panel: #FFFFFF;
+    --line: rgba(16, 24, 48, .09);
+    --text: #17171C;
+    --dim: #71717D;
+    --accent: #3B6FF6;
+    --accent-dim: #2C58D0;
+    --accent-soft: rgba(59, 111, 246, .10);
+
+    /* 玻璃 */
+    --glass: rgba(255, 255, 255, .58);
+    --glass-hi: rgba(255, 255, 255, .84);
+    --glass-border: rgba(16, 24, 48, .07);
+    --shadow: 0 18px 44px rgba(20, 32, 64, .10);
+
+    --ok: #2F9E6B;
+    --warn: #B4751A;
+    --err: #E5484D;
+    --glow-a: rgba(79, 140, 255, .30);
+    --glow-b: rgba(150, 116, 255, .20);
+
+    --radius: 14px;
+    --hairline: 1px;
+    --cell: 156px;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #14130f;
-      --panel: #1c1a16;
-      --line: #302c26;
-      --text: #eae6df;
-      --dim: #9a938a;
-      --accent: #e0654b;
-      --accent-dim: #f07a60;
-      --ok: #63b98d;
-      --warn: #d8a352;
-      --err: #e07568;
+      color-scheme: dark;
+
+      /* 暗色：深灰 + 浅灰点缀 */
+      --bg: #0E0E12;
+      --bg-alt: #191920;
+      --panel: #1C1C23;
+      --line: rgba(255, 255, 255, .08);
+      --text: #F2F2F6;
+      --dim: #8B8B96;
+      --accent: #7C9CFF;
+      --accent-dim: #9AB2FF;
+      --accent-soft: rgba(124, 156, 255, .14);
+
+      --glass: rgba(32, 32, 40, .52);
+      --glass-hi: rgba(255, 255, 255, .10);
+      --glass-border: rgba(255, 255, 255, .10);
+      --shadow: 0 18px 44px rgba(0, 0, 0, .42);
+
+      --ok: #4FBF8B;
+      --warn: #D8A352;
+      --err: #FF7A6B;
+      --glow-a: rgba(124, 156, 255, .20);
+      --glow-b: rgba(168, 130, 255, .14);
     }
   }
   * { box-sizing: border-box; }
@@ -42,6 +72,18 @@
     -webkit-font-smoothing: antialiased;
     display: flex;
     flex-direction: column;
+  }
+  /* 顶部蓝、底部紫的晕染，跟鸿蒙版同一套光感 */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background:
+      radial-gradient(120% 52% at 50% -12%, var(--glow-a), transparent 68%),
+      radial-gradient(100% 46% at 50% 112%, var(--glow-b), transparent 70%),
+      var(--bg);
   }
 
   header {
@@ -565,6 +607,233 @@
   .warntext:empty { display: none; }
   .wide { width: 100%; margin-top: 12px; }
 
+  /* ============================================================
+     外观：玻璃质感 + 圆角（覆盖上面的基础样式）
+     ============================================================ */
+  header, .toolbar, .logbox {
+    background: var(--glass);
+    backdrop-filter: blur(20px) saturate(1.5);
+    -webkit-backdrop-filter: blur(20px) saturate(1.5);
+    border-color: var(--glass-border);
+  }
+  header {
+    padding: 14px 20px;
+    border-bottom: var(--hairline) solid var(--glass-border);
+  }
+  .brand h1 { letter-spacing: 0; }
+  .toolbar {
+    padding: 11px 20px;
+    border-bottom: var(--hairline) solid var(--glass-border);
+  }
+
+  button, select {
+    border-radius: 12px;
+    border: var(--hairline) solid var(--glass-border);
+    background: var(--glass-hi);
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    transition: background .14s, border-color .14s, transform .1s, box-shadow .14s;
+  }
+  button:hover:not(:disabled) {
+    border-color: color-mix(in srgb, var(--accent) 45%, var(--glass-border));
+    background: var(--glass);
+  }
+  button:active:not(:disabled) { transform: scale(.97); }
+  button.primary {
+    background: var(--accent);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 8px 20px color-mix(in srgb, var(--accent) 30%, transparent);
+  }
+  button.primary:hover:not(:disabled) { background: var(--accent-dim); }
+  button.ghost { background: transparent; }
+
+  .card {
+    border-radius: var(--radius);
+    border: var(--hairline) solid var(--glass-border);
+    background: var(--panel);
+    box-shadow: 0 2px 10px rgba(20, 32, 64, .05);
+    transition: transform .14s, box-shadow .14s, border-color .14s;
+  }
+  .card:hover { transform: translateY(-2px); box-shadow: var(--shadow); }
+  .card.sel {
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-soft), var(--shadow);
+  }
+  .card .thumb { background: var(--bg-alt); border-radius: 0; }
+  .card .tick { background: rgba(0,0,0,.34); border-width: 1.5px; }
+
+  /* 卡片右上角的展开按钮（触屏也能进大图） */
+  .card-open {
+    position: absolute;
+    top: 7px;
+    right: 7px;
+    width: 24px;
+    height: 24px;
+    padding: 0;
+    border-radius: 50%;
+    border: none;
+    background: rgba(0,0,0,.42);
+    color: #fff;
+    font-size: 12px;
+    line-height: 1;
+    display: grid;
+    place-items: center;
+    cursor: pointer;
+    backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity .14s;
+  }
+  .card:hover .card-open, body[data-device="phone"] .card-open { opacity: 1; }
+  .card-open:hover { background: rgba(0,0,0,.62); }
+  .card.sel .tick { top: 7px; left: 7px; right: auto; opacity: 1; }
+
+  .empty .steps {
+    background: var(--glass);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: var(--hairline) solid var(--glass-border);
+    border-radius: var(--radius);
+  }
+  .warnbox { border-radius: var(--radius); }
+
+  /* ============================================================
+     移动端：浮动底栏 + 底部筛选面板
+     ============================================================ */
+  .mbar {
+    position: fixed;
+    left: 16px;
+    right: 16px;
+    bottom: calc(env(safe-area-inset-bottom, 0px) + 14px);
+    height: 56px;
+    z-index: 45;
+    display: none;
+    align-items: center;
+    gap: 8px;
+    padding: 0 8px;
+    border-radius: 28px;
+    background: var(--glass);
+    backdrop-filter: blur(24px) saturate(1.7);
+    -webkit-backdrop-filter: blur(24px) saturate(1.7);
+    border: var(--hairline) solid var(--glass-border);
+    box-shadow: var(--shadow);
+  }
+  .mbar .mid {
+    flex: 1;
+    text-align: center;
+    font-size: 11.5px;
+    color: var(--dim);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  .mbar .mid b { color: var(--accent); font-weight: 500; }
+  .mbar button { height: 40px; border-radius: 20px; padding: 0 18px; font-size: 13px; }
+
+  .sheet {
+    position: fixed;
+    inset: 0;
+    z-index: 70;
+    display: none;
+  }
+  .sheet.open { display: block; }
+  .sheet .mask {
+    position: absolute;
+    inset: 0;
+    background: rgba(8, 12, 24, .34);
+    backdrop-filter: blur(2px);
+    -webkit-backdrop-filter: blur(2px);
+  }
+  .sheet .panel {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    border-radius: 22px 22px 0 0;
+    background: var(--glass);
+    backdrop-filter: blur(26px) saturate(1.7);
+    -webkit-backdrop-filter: blur(26px) saturate(1.7);
+    border-top: var(--hairline) solid var(--glass-border);
+    padding: 16px 18px calc(env(safe-area-inset-bottom, 0px) + 16px);
+    transform: translateY(101%);
+    transition: transform .28s cubic-bezier(.2, .85, .3, 1);
+  }
+  .sheet.open .panel { transform: translateY(0); }
+  .sheet .stitle {
+    font-size: 11.5px;
+    color: var(--dim);
+    margin: 12px 0 8px;
+  }
+  .sheet .stitle:first-child { margin-top: 0; }
+  .sheet .sgroup { display: flex; flex-wrap: wrap; gap: 8px; }
+  .chip {
+    font: inherit;
+    font-size: 12.5px;
+    padding: 8px 15px;
+    border-radius: 17px;
+    border: var(--hairline) solid var(--glass-border);
+    background: var(--glass-hi);
+    color: var(--text);
+    cursor: pointer;
+  }
+  .chip.on { background: var(--accent); border-color: transparent; color: #fff; }
+  .sheet .wide { margin-top: 18px; height: 44px; border-radius: 22px; }
+
+  /* 手机布局 */
+  body[data-device="phone"] .toolbar { display: none; }
+  body[data-device="phone"] .mbar { display: flex; }
+  body[data-device="phone"] { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 84px); }
+  body[data-device="phone"] header { padding: 12px 16px; gap: 8px; flex-wrap: nowrap; }
+  body[data-device="phone"] .brand { min-width: 0; }
+  body[data-device="phone"] .brand span { display: none; }
+  body[data-device="phone"] .brand h1 {
+    font-size: 16px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  body[data-device="phone"] #statusText { display: none; }
+  body[data-device="phone"] header button { padding: 8px 13px; font-size: 12.5px; flex: none; }
+  body[data-device="phone"] main {
+    padding: 12px 12px calc(env(safe-area-inset-bottom, 0px) + 92px);
+  }
+  body[data-device="phone"] .grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 7px;
+  }
+  body[data-device="phone"] .card { border-radius: 12px; }
+  body[data-device="phone"] .card .name { font-size: 10px; }
+  body[data-device="phone"] .card .sub { font-size: 9.5px; }
+  body[data-device="phone"] .card:hover { transform: none; }
+
+  body[data-device="phone"] .logbar { padding: 2px 10px 2px 4px; }
+  body[data-device="phone"] .logact { display: none; }
+  body[data-device="phone"] .logbox pre { max-height: 140px; font-size: 10px; }
+  body[data-device="phone"] .empty { margin-top: 4vh; }
+  body[data-device="phone"] .empty h2 { font-size: 17px; }
+  body[data-device="phone"] .steps { padding: 14px 16px 14px 30px; font-size: 12.5px; }
+
+  /* 手机上的大图：顶栏 + 底部缩略图条 */
+  body[data-device="phone"] .lightbox { padding: 0; }
+  body[data-device="phone"] .lb-main { padding: 0 0 4px; }
+  body[data-device="phone"] .lb-stage img { max-height: 68vh; border-radius: 6px; }
+  body[data-device="phone"] .lb-select { top: 6px; right: 44px; height: 32px; }
+  body[data-device="phone"] .lb-close { top: 6px; right: 6px; }
+  body[data-device="phone"] .lb-strip {
+    padding: 8px 12px calc(env(safe-area-inset-bottom, 0px) + 10px);
+  }
+  body[data-device="phone"] .modal { padding: 0; align-items: flex-end; }
+  body[data-device="phone"] .modalbox {
+    width: 100%;
+    max-height: 92vh;
+    border-radius: 22px 22px 0 0;
+    padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 20px);
+  }
+  body.mode-recipe .mbar { display: none; }
+  body[data-device="phone"].mode-recipe { padding-bottom: 0; }
+  body[data-device="phone"] .recipe { padding: 12px 14px 0; }
+  body[data-device="phone"] .recipebar { padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 14px); }
+
   @media (max-width: 560px) {
     header, .toolbar { padding-left: 12px; padding-right: 12px; gap: 8px; }
     main { padding: 12px; }
@@ -660,6 +929,23 @@
     </div>
     <button class="primary wide" id="btnWrite" disabled>覆盖写入</button>
     <div class="warntext" id="writeMsg"></div>
+  </div>
+</div>
+
+<div class="mbar" id="mbar">
+  <button id="mbarFilter">筛选</button>
+  <span class="mid" id="mbarInfo"></span>
+  <button class="primary" id="mbarExport" disabled>导出</button>
+</div>
+
+<div class="sheet" id="sheet">
+  <div class="mask" id="sheetMask"></div>
+  <div class="panel">
+    <div class="stitle">类型</div>
+    <div class="sgroup" id="sheetType"></div>
+    <div class="stitle">排序</div>
+    <div class="sgroup" id="sheetSort"></div>
+    <button class="primary wide" id="sheetDone">完成</button>
   </div>
 </div>
 
@@ -1835,6 +2121,9 @@ const ui = {
   btnAll: $('btnAll'), btnNone: $('btnNone'), btnDownload: $('btnDownload'),
   countText: $('countText'), grid: $('grid'), empty: $('empty'), supportWarn: $('supportWarn'),
   selSort: $('selSort'), main: $('main'), toolbar: $('toolbar'),
+  mbar: $('mbar'), mbarInfo: $('mbarInfo'), mbarFilter: $('mbarFilter'), mbarExport: $('mbarExport'),
+  sheet: $('sheet'), sheetMask: $('sheetMask'), sheetType: $('sheetType'),
+  sheetSort: $('sheetSort'), sheetDone: $('sheetDone'),
   recipeView: $('recipeView'), recipeTitle: $('recipeTitle'), recipeCount: $('recipeCount'),
   slotChips: $('slotChips'), slotName: $('slotName'), slotMeta: $('slotMeta'), paramList: $('paramList'),
   btnImport: $('btnImport'), btnRestore: $('btnRestore'),
@@ -1926,6 +2215,16 @@ function refreshCount() {
   ui.countText.textContent = items.length
     ? `${items.length} 个文件 · 已选 ${n} · ${fmtSize(items.filter(i => i.selected).reduce((s, i) => s + i.size, 0))}`
     : '';
+
+  const sel = items.filter(i => i.selected);
+  if (sel.length) {
+    ui.mbarInfo.innerHTML =
+      `已选 <b>${sel.length}</b> 张，${fmtSize(sel.reduce((a, i) => a + i.size, 0))}`;
+  } else {
+    const name = ui.statusText.textContent || '';
+    ui.mbarInfo.textContent = (name && name !== '未连接' && name !== '连接失败') ? name : '';
+  }
+  ui.mbarExport.disabled = busy || sel.length === 0;
 }
 
 function sortItems(list) {
@@ -1981,7 +2280,7 @@ function renderGrid() {
         <div class="sub"><span>${it.date || f.label}</span><span>${fmtSize(it.size)}</span></div>
       </div>
       <div class="tick"><svg viewBox="0 0 12 12" fill="none"><path d="M2 6.2 4.7 9 10 3.2" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-      ${f.kind === 'raw' ? '<span class="badge">RAW</span>' : f.kind === 'video' ? '<span class="badge">VIDEO</span>' : ''}
+      <button class="card-open" title="看大图">⤢</button>
     `;
     card.addEventListener('click', () => {
       if (busy) return;
@@ -1993,6 +2292,13 @@ function renderGrid() {
       if (busy) return;
       openLightbox(it);
     });
+    const openBtn = card.querySelector('.card-open');
+    if (openBtn) {
+      openBtn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (!busy) openLightbox(it);
+      });
+    }
     frag.appendChild(card);
   }
   ui.grid.appendChild(frag);
@@ -2511,6 +2817,7 @@ async function enterRecipeMode() {
   ui.main.hidden = true;
   ui.toolbar.hidden = true;
   ui.recipeView.hidden = false;
+  document.body.classList.add('mode-recipe');
 
   try {
     slots = await session.scanSlots((i, t) => setPhase(`读取槽位 C${i} / ${t}`));
@@ -2670,10 +2977,88 @@ async function doRestore() {
 }
 
 /* ============================================================
+   屏幕识别与移动端底栏
+   ============================================================ */
+const TYPE_LABELS = [['all', '全部'], ['image', '照片'], ['raw', 'RAW'], ['video', '视频']];
+const SORT_LABELS = [['time-desc', '时间 ↓'], ['time-asc', '时间 ↑'], ['size-desc', '大小 ↓'],
+  ['size-asc', '大小 ↑'], ['name-asc', '名称 A→Z'], ['name-desc', '名称 Z→A']];
+
+/**
+ * 识别屏幕：用 devicePixelRatio 把 1px 描边对齐到物理像素，
+ * 用视口宽度 + 指针类型判断是手机 / 平板 / 桌面。
+ */
+function applyDeviceProfile() {
+  const w = window.innerWidth;
+  const dpr = Math.min(window.devicePixelRatio || 1, 4);
+  const coarse = window.matchMedia('(pointer: coarse)').matches;
+  const device = w <= 640 ? 'phone' : (w <= 1100 && coarse ? 'tablet' : 'desktop');
+  const prev = document.body.dataset.device;
+
+  document.body.dataset.device = device;
+  const root = document.documentElement;
+  // 1 个物理像素的描边，高分屏上不会发虚
+  root.style.setProperty('--hairline', `${Math.max(0.5, 1 / dpr)}px`);
+  root.style.setProperty('--cell', device === 'desktop' ? '156px' : '132px');
+
+  if (prev !== device) {
+    diag(`屏幕 ${w}×${window.innerHeight} · DPR ${dpr} · ${device}`);
+  }
+}
+
+function renderSheetChips() {
+  ui.sheetType.innerHTML = '';
+  for (const [val, label] of TYPE_LABELS) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (ui.selFilter.value === val ? ' on' : '');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      ui.selFilter.value = val;
+      renderSheetChips();
+      renderGrid();
+    });
+    ui.sheetType.appendChild(b);
+  }
+
+  ui.sheetSort.innerHTML = '';
+  for (const [val, label] of SORT_LABELS) {
+    const b = document.createElement('button');
+    b.className = 'chip' + (sortMode === val ? ' on' : '');
+    b.textContent = label;
+    b.addEventListener('click', () => {
+      sortMode = val;
+      ui.selSort.value = val;
+      renderSheetChips();
+      renderGrid();
+    });
+    ui.sheetSort.appendChild(b);
+  }
+}
+
+function openSheet() {
+  renderSheetChips();
+  ui.sheet.classList.add('open');
+}
+
+function closeSheet() {
+  ui.sheet.classList.remove('open');
+}
+
+/* ============================================================
    事件绑定
    ============================================================ */
 ui.btnConnect.addEventListener('click', connect);
 ui.selSort.addEventListener('change', () => { sortMode = ui.selSort.value; renderGrid(); });
+ui.mbarFilter.addEventListener('click', openSheet);
+ui.mbarExport.addEventListener('click', () => { if (!busy) downloadSelected(); });
+ui.sheetMask.addEventListener('click', closeSheet);
+ui.sheetDone.addEventListener('click', closeSheet);
+let resizeTimer = null;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(applyDeviceProfile, 150);
+});
+applyDeviceProfile();
+
 ui.btnImport.addEventListener('click', openImport);
 ui.btnParse.addEventListener('click', doParse);
 ui.btnWrite.addEventListener('click', doWrite);
@@ -2705,6 +3090,7 @@ ui.btnDisconnect.addEventListener('click', async () => {
   ui.main.hidden = false;
   ui.toolbar.hidden = false;
   ui.recipeView.hidden = true;
+  document.body.classList.remove('mode-recipe');
   ui.importModal.hidden = true;
   slots = [];
   draft = null;
