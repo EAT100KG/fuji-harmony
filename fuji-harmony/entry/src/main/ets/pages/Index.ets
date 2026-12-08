@@ -1,6 +1,7 @@
 import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
-import { fileIo as fs } from '@kit.CoreFileKit';
+import { fileIo as fs, fileUri } from '@kit.CoreFileKit';
+import { photoAccessHelper } from '@kit.MediaLibraryKit';
 import { promptAction } from '@kit.ArkUI';
 import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FujiSession } from '../model/FujiSession';
@@ -180,6 +181,8 @@ struct Index {
   @State exportBytesTotal: number = 0;   // 待下载总字节
   @State exportSpeed: number = 0;        // 平滑后的瞬时速率 B/s
   @State exportPct: number = 0;          // 0~100，按字节算
+  @State galleryCount: number = 0;
+  @State sandboxCount: number = 0;
 
   /* ---------- 配方 ---------- */
   @State camMode: string = '';            // files | recipe
@@ -305,6 +308,28 @@ struct Index {
       : inst;
     this.exportBytesPrev = this.exportBytes;
     this.exportTimePrev = now;
+  }
+
+  /**
+   * 把沙盒里的文件导入系统相册。
+   *
+   * 需要 WRITE_IMAGEVIDEO 权限，普通应用拿不到，
+   * 只能靠 SaveButton 安全控件在点击时换取临时授权。
+   */
+  private async saveToGallery(filePath: string, isVideo: boolean): Promise<boolean> {
+    try {
+      const ctx = getContext(this) as common.UIAbilityContext;
+      const helper = photoAccessHelper.getPhotoAccessHelper(ctx);
+      const uri = fileUri.getUriFromPath(filePath);
+      const req = isVideo
+        ? photoAccessHelper.MediaAssetChangeRequest.createVideoAssetRequest(ctx, uri)
+        : photoAccessHelper.MediaAssetChangeRequest.createImageAssetRequest(ctx, uri);
+      await helper.applyChanges(req);
+      return true;
+    } catch (err) {
+      this.appendLog('存入相册失败：' + this.errText(err));
+      return false;
+    }
   }
 
   private fmtSize(n: number): string {
@@ -848,6 +873,8 @@ struct Index {
     this.exportBaseBytes = 0;
     this.exportBytesPrev = 0;
     this.exportTimePrev = Date.now();
+    this.galleryCount = 0;
+    this.sandboxCount = 0;
 
     const ctx = getContext(this) as common.UIAbilityContext;
     const dir = ctx.filesDir + '/photos';
@@ -874,7 +901,18 @@ struct Index {
         const file = fs.openSync(`${dir}/${safeName}`, fs.OpenMode.READ_WRITE | fs.OpenMode.CREATE);
         fs.writeSync(file.fd, data.buffer);
         fs.closeSync(file);
-        this.appendLog(`已保存 ${safeName}（${this.fmtSize(data.length)}）`);
+
+        // 下载完立刻入库，尽量落在 SaveButton 的临时授权窗口内
+        const path = `${dir}/${safeName}`;
+        const intoGallery = await this.saveToGallery(path, it.kind === FileKind.Video);
+        if (intoGallery) {
+          this.galleryCount++;
+          try { fs.unlinkSync(path); } catch (e) { }
+          this.appendLog(`已存入相册 ${safeName}（${this.fmtSize(data.length)}）`);
+        } else {
+          this.sandboxCount++;
+          this.appendLog(`留在应用目录 ${safeName}（${this.fmtSize(data.length)}）`);
+        }
       } catch (err) {
         failed++;
         this.appendLog(`失败 ${it.filename}：` + this.errText(err));
@@ -888,10 +926,10 @@ struct Index {
       this.exporting = false;
       this.exportSpeed = 0;
       this.progress = 0;
-      promptAction.showToast({
-        message: failed > 0 ? `完成 ${this.exportDone - failed}，失败 ${failed}` : `已保存 ${picked.length} 个`,
-        duration: 3500
-      });
+      let msg = `已存入相册 ${this.galleryCount} 个`;
+      if (this.sandboxCount > 0) msg += `，${this.sandboxCount} 个留在应用目录`;
+      if (failed > 0) msg += `，失败 ${failed} 个`;
+      promptAction.showToast({ message: msg, duration: 4000 });
     }, 500);
   }
 
@@ -1601,21 +1639,27 @@ struct Index {
           .layoutWeight(1)
           .padding({ left: 6, right: 6 })
 
-        Text('导出')
+        // 安全控件：点它才拿得到相册的临时写入授权
+        SaveButton({
+          icon: SaveIconStyle.FULL_FILLED,
+          text: SaveDescription.SAVE,
+          buttonType: ButtonType.Capsule
+        })
           .fontSize(12.5)
-          .fontWeight(FontWeight.Medium)
-          .fontColor(this.selectedCount > 0 ? Color.White : this.c().textDim)
-          .padding({ left: 18, right: 18, top: 8, bottom: 8 })
-          .borderRadius(16)
-          .backgroundColor(this.selectedCount > 0 ? this.c().accent : this.c().glassHi)
-          .backgroundBlurStyle(this.selectedCount > 0
-            ? BlurStyle.NONE : BlurStyle.COMPONENT_THICK)
-          .border({
-            width: 0.5,
-            color: this.selectedCount > 0 ? 'rgba(0,0,0,0)' : this.c().glassBorder
-          })
-          .onClick(() => {
-            if (this.selectedCount > 0) this.startExport();
+          .fontColor(Color.White)
+          .backgroundColor(this.selectedCount > 0 ? this.c().accent : this.c().textDim)
+          .width(84)
+          .height(34)
+          .onClick((event: ClickEvent, result: SaveButtonOnClickResult) => {
+            if (result !== SaveButtonOnClickResult.SUCCESS) {
+              promptAction.showToast({ message: '未获得相册写入授权' });
+              return;
+            }
+            if (this.selectedCount === 0) {
+              promptAction.showToast({ message: '还没有选择文件' });
+              return;
+            }
+            this.startExport();
           })
       }
       .width('100%')
