@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit';
 import { image } from '@kit.ImageKit';
 import { fileIo as fs } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
+import { hilog } from '@kit.PerformanceAnalysisKit';
 import { FujiSession } from '../model/FujiSession';
 import { UsbLink } from '../model/UsbLink';
 import { formatOf, kindByExt, labelByExt } from '../model/Ptp';
@@ -280,8 +281,10 @@ struct Index {
   private appendLog(msg: string): void {
     const d = new Date();
     const pad = (n: number): string => (n < 10 ? '0' + n : '' + n);
-    this.logs.push(`${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.` +
-                   `${d.getMilliseconds()}  ${msg}`);
+    const line = `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}.` +
+                 `${d.getMilliseconds()}  ${msg}`;
+    this.logs.push(line);
+    hilog.info(0x0000, 'FujiTransfer', '%{public}s', line);
     if (this.logs.length > 300) this.logs.shift();
     this.logLines = this.logs.slice();
   }
@@ -402,17 +405,86 @@ struct Index {
     return -1;
   }
 
-  private async decodeImage(bytes: Uint8Array): Promise<image.PixelMap | null> {
+  /**
+   * 解码图片。
+   *
+   * maxEdge 指定最长边上限：4000 万像素的 HEIF 直接解成 RGBA 要吃掉 160MB，
+   * 大概率内存不足报错。按显示尺寸缩放解码能绕开这个问题。
+   */
+  /**
+   * 解码图片，多档重试。
+   *
+   * 富士 HEIF 是 7728×5152（约 4000 万像素），解成 RGBA8888 要 159 MB，
+   * 手机很可能分配不出来。这里从「按显示尺寸缩放」一路退到「小尺寸」，
+   * 哪档成功用哪档。
+   */
+  private async decodeImage(bytes: Uint8Array, maxEdge: number): Promise<image.PixelMap | null> {
+    const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
+
+    // 先问尺寸，问不到就按常见的大图尺寸猜
+    let w = 4000;
+    let h = 3000;
+    let probe: image.ImageSource | null = null;
     try {
-      const copy = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength);
-      const source: image.ImageSource = image.createImageSource(copy as ArrayBuffer);
-      const pm: image.PixelMap = await source.createPixelMap();
-      await source.release();
-      return pm;
-    } catch (err) {
-      this.appendLog('解码失败：' + this.errText(err));
-      return null;
+      probe = image.createImageSource(copy as ArrayBuffer);
+      const info: image.ImageInfo = await probe.getImageInfo();
+      w = info.size.width;
+      h = info.size.height;
+      this.appendLog(`图片 ${w}×${h}，${this.fmtSize(bytes.length)}`);
+    } catch (e) {
+      this.appendLog('读尺寸失败，按 4000×3000 估算');
+    } finally {
+      if (probe !== null) {
+        try { await probe.release(); } catch (e) { }
+      }
     }
+
+    const longest = w > h ? w : h;
+    const steps: number[] = [];
+    if (longest > maxEdge) steps.push(maxEdge);
+    if (longest > 1600 && maxEdge > 1600) steps.push(1600);
+    steps.push(1200);
+    steps.push(0);          // 0 = 不缩放，原尺寸
+
+    for (let i = 0; i < steps.length; i++) {
+      const edge = steps[i];
+      let src: image.ImageSource | null = null;
+      try {
+        src = image.createImageSource(copy as ArrayBuffer);
+        let opts: image.DecodingOptions = { editable: false };
+        if (edge > 0 && longest > edge) {
+          const k = edge / longest;
+          opts = {
+            editable: false,
+            desiredSize: { width: Math.round(w * k), height: Math.round(h * k) }
+          };
+        }
+        const pm: image.PixelMap = await src.createPixelMap(opts);
+        if (i > 0) this.appendLog(`第 ${i + 1} 档解码成功（最长边 ${edge > 0 ? edge : '原始'}）`);
+        return pm;
+      } catch (err) {
+        const tag = edge > 0 ? `最长边 ${edge}` : '原尺寸';
+        this.appendLog(`解码失败[${tag}]：${this.errText(err)}`);
+      } finally {
+        if (src !== null) {
+          try { await src.release(); } catch (e) { }
+        }
+      }
+    }
+    this.appendLog(`四种档位都解不开，头部 ${this.hexHead(bytes)}`);
+    return null;
+  }
+
+
+  /** 打印前 12 字节，用来判断拿到的到底是不是图片容器 */
+  private hexHead(bytes: Uint8Array): string {
+    const n = Math.min(12, bytes.length);
+    let s = '';
+    for (let i = 0; i < n; i++) {
+      const b = bytes[i];
+      s += (b >= 32 && b < 127) ? String.fromCharCode(b) : '.';
+    }
+    return s;
   }
 
   private async fetchFull(it: PhotoItem,
@@ -624,7 +696,7 @@ struct Index {
       }
       return;
     }
-    const pm = await this.decodeImage(bytes);
+    const pm = await this.decodeImage(bytes, 720);
     if (pm === null) return;
     this.viewItems[index].thumb = pm;
   }
@@ -708,12 +780,14 @@ struct Index {
         const pct = total > 0 ? Math.round(got / total * 100) : 0;
         this.previewNote = `加载原图… ${pct}%`;
       });
-      const pm = await this.decodeImage(data);
+      const pm = await this.decodeImage(data, 2400);
       if (pm !== null) {
         this.previewImage = pm;
         this.previewNote = '';
       } else {
         this.previewNote = '原图解码失败';
+        const short = data.length < it.size ? '（数据不完整）' : '';
+        this.appendLog(`原图 ${data.length} B / 声明 ${it.size} B${short}`);
       }
     } catch (err) {
       this.previewNote = '加载失败：' + this.errText(err);
