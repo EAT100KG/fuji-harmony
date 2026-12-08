@@ -785,7 +785,10 @@ struct Index {
         this.previewImage = pm;
         this.previewNote = '';
       } else {
-        this.previewNote = '原图解码失败';
+        // 富士的 HEIF 是 10-bit（ftyp: heix），鸿蒙的解码器只认 8-bit heic
+        this.previewNote = it.label === 'HEIF'
+          ? 'HEIC 为 10-bit 格式，系统解码器不支持预览，可直接下载'
+          : '原图解码失败';
         const short = data.length < it.size ? '（数据不完整）' : '';
         this.appendLog(`原图 ${data.length} B / 声明 ${it.size} B${short}`);
       }
