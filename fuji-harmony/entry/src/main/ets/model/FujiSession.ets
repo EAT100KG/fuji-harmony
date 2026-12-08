@@ -311,7 +311,7 @@ export class FujiSession {
         ? `有 ${res.failed.length} 项被相机拒绝`
         : `有 ${res.mismatch.length} 项回读不一致`;
       if (res.failed.indexOf('动态范围') >= 0) {
-        res.error += '（DR400 需要 ISO ≥ 800，把相机 ISO 调高再试）';
+        res.error += '（DR400 要求 ISO ≥ 500，X-E5 原生 ISO 125，把 ISO 调高再试）';
       }
     }
     this.log(`C${slot} 写入完成：成功 ${res.writtenCount}/${toWrite.length}，` +
