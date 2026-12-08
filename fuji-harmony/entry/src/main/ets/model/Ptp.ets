@@ -68,6 +68,10 @@ export function formatOf(code: number): FormatDesc {
     case 0x3802: return { label: 'TIFF', kind: FileKind.Image };
     case 0x380B: return { label: 'PNG', kind: FileKind.Image };
     case 0x380C: return { label: 'TIFF', kind: FileKind.Image };
+    // HEIF 系列：不同厂商用的码不完全一致，几个常见值都认一下
+    case 0x380D: return { label: 'HEIF', kind: FileKind.Image };
+    case 0x3810: return { label: 'HEIF', kind: FileKind.Image };
+    case 0x3811: return { label: 'HEIF', kind: FileKind.Image };
     default:
       // 富士 RAW 走 vendor 段 0xB1xx
       if (code >= 0xB100 && code <= 0xB1FF) {
@@ -230,4 +234,38 @@ export function packPtpString(s: string): Uint8Array {
   }
   view.setUint16(1 + n * 2, 0, true);
   return out;
+}
+
+/**
+ * 按扩展名兜底判断类别。
+ * 相机上报的对象格式码不一定覆盖 HEIF 这类新格式（富士存成 .HIF），
+ * 归不到图片就会被当成「其他」，缩略图那一步直接跳过。
+ */
+export function kindByExt(filename: string): string {
+  const n = filename.toLowerCase();
+  const dot = n.lastIndexOf('.');
+  if (dot < 0) return '';
+  const ext = n.substring(dot + 1);
+  if (ext === 'jpg' || ext === 'jpeg' || ext === 'heif' || ext === 'heic' ||
+      ext === 'hif' || ext === 'tif' || ext === 'tiff' || ext === 'png') {
+    return FileKind.Image;
+  }
+  if (ext === 'raf' || ext === 'dng') return FileKind.Raw;
+  if (ext === 'mov' || ext === 'mp4' || ext === 'avi') return FileKind.Video;
+  return '';
+}
+
+/** 按扩展名给出显示名 */
+export function labelByExt(filename: string): string {
+  const n = filename.toLowerCase();
+  const dot = n.lastIndexOf('.');
+  if (dot < 0) return '';
+  const ext = n.substring(dot + 1);
+  if (ext === 'jpg' || ext === 'jpeg') return 'JPEG';
+  if (ext === 'heif' || ext === 'heic' || ext === 'hif') return 'HEIF';
+  if (ext === 'tif' || ext === 'tiff') return 'TIFF';
+  if (ext === 'png') return 'PNG';
+  if (ext === 'raf') return 'RAF';
+  if (ext === 'mov' || ext === 'mp4') return 'MOV';
+  return '';
 }

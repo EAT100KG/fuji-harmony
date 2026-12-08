@@ -71,6 +71,8 @@ export class PhotoItem {
   size: number = 0;
   format: number = 0;
   kind: string = '';
+  /** 显示用的格式名；格式码认不出时按扩展名兜底，空串表示按 format 现算 */
+  label: string = '';
   width: number = 0;
   height: number = 0;
   date: string = '';

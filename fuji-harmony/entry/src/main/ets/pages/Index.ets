@@ -4,7 +4,7 @@ import { fileIo as fs } from '@kit.CoreFileKit';
 import { promptAction } from '@kit.ArkUI';
 import { FujiSession } from '../model/FujiSession';
 import { UsbLink } from '../model/UsbLink';
-import { formatOf } from '../model/Ptp';
+import { formatOf, kindByExt, labelByExt } from '../model/Ptp';
 import { PhotoItem, ObjectInfo, FileKind, RawProp, RecipeSlot, RecipeRow } from '../model/Types';
 import { buildRows } from '../model/Recipe';
 import { parseRecipeText, RecipeDraft } from '../model/RecipeText';
@@ -31,6 +31,9 @@ struct PhotoCell {
   }
 
   private label(): string {
+    if (this.item.label.length > 0) {
+      return this.item.label === 'JPEG' ? 'JPG' : this.item.label;
+    }
     const f = formatOf(this.item.format);
     if (f.kind === FileKind.Raw) return 'RAF';
     if (f.kind === FileKind.Video) return 'VID';
@@ -208,6 +211,7 @@ struct Index {
   private stripScroller: Scroller = new Scroller();
   private gridScroller: Scroller = new Scroller();
   private lastOffset: number = 0;
+  private thumbMiss: number = 0;
   private exportBaseBytes: number = 0;
   private exportBytesPrev: number = 0;
   private exportTimePrev: number = 0;
@@ -366,6 +370,9 @@ struct Index {
   }
 
   private labelOf(it: PhotoItem): string {
+    if (it.label.length > 0) {
+      return it.label === 'JPEG' ? 'JPG' : it.label;
+    }
     const f = formatOf(it.format);
     if (f.kind === FileKind.Raw) return 'RAF';
     if (f.kind === FileKind.Video) return 'VID';
@@ -513,12 +520,24 @@ struct Index {
       for (let i = infos.length - 1; i >= 0; i--) {
         const o: ObjectInfo = infos[i];
         const f = formatOf(o.format);
+        // 相机对 HEIF（富士存成 .HIF）上报的格式码不固定，认不出就用扩展名兜底，
+        // 否则会被归成「其他」，缩略图那一步直接跳过
+        let kind = f.kind;
+        let label = f.label;
+        if (kind === FileKind.Other) {
+          const ek = kindByExt(o.filename);
+          if (ek.length > 0) {
+            kind = ek;
+            label = labelByExt(o.filename);
+          }
+        }
         const item = new PhotoItem();
         item.handle = o.handle;
         item.filename = o.filename;
         item.size = o.size;
         item.format = o.format;
-        item.kind = f.kind;
+        item.kind = kind;
+        item.label = label;
         item.width = o.width;
         item.height = o.height;
         item.date = '';
@@ -597,7 +616,14 @@ struct Index {
     if (it.kind !== FileKind.Image && it.kind !== FileKind.Raw && it.kind !== FileKind.Video) return;
 
     const bytes = await s.thumb(it.handle);
-    if (bytes === null) return;
+    if (bytes === null || bytes.length === 0) {
+      // 只记前几条，避免整卡没缩略图时刷屏
+      if (this.thumbMiss < 6) {
+        this.thumbMiss++;
+        this.appendLog(`相机未提供缩略图：${it.filename}（${this.labelOf(it)}）`);
+      }
+      return;
+    }
     const pm = await this.decodeImage(bytes);
     if (pm === null) return;
     this.viewItems[index].thumb = pm;
@@ -668,10 +694,9 @@ struct Index {
     const s = this.session;
     if (s === null) return;
     const it = this.viewItems[index];
-    const f = formatOf(it.format);
 
-    if (f.kind !== FileKind.Image) {
-      this.previewNote = f.kind === FileKind.Raw
+    if (it.kind !== FileKind.Image) {
+      this.previewNote = it.kind === FileKind.Raw
         ? 'RAW 无法在应用内解码，仅显示缩略图'
         : '视频不支持原图预览，仅显示首帧';
       return;
