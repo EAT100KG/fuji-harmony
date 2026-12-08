@@ -182,6 +182,8 @@ struct Index {
   @State exportSpeed: number = 0;        // 平滑后的瞬时速率 B/s
   @State exportPct: number = 0;          // 0~100，按字节算
   @State galleryCount: number = 0;
+  @State sandboxPending: number = 0;
+  @State importing: boolean = false;
   @State sandboxCount: number = 0;
 
   /* ---------- 配方 ---------- */
@@ -225,6 +227,7 @@ struct Index {
   aboutToAppear(): void {
     this.topPad = px2vp(this.topSafePx);
     this.bottomPad = px2vp(this.bottomSafePx);
+    this.countSandboxFiles();
   }
 
   onSafeChanged(): void {
@@ -316,6 +319,56 @@ struct Index {
    * 需要 WRITE_IMAGEVIDEO 权限，普通应用拿不到，
    * 只能靠 SaveButton 安全控件在点击时换取临时授权。
    */
+  private sandboxDir(): string {
+    const ctx = getContext(this) as common.UIAbilityContext;
+    return ctx.filesDir + '/photos';
+  }
+
+  /** 统计应用目录里还留着多少没入库的文件 */
+  private countSandboxFiles(): void {
+    try {
+      const dir = this.sandboxDir();
+      if (!fs.accessSync(dir)) {
+        this.sandboxPending = 0;
+        return;
+      }
+      this.sandboxPending = fs.listFileSync(dir).length;
+    } catch (e) {
+      this.sandboxPending = 0;
+    }
+  }
+
+  /** 把应用目录里遗留的文件全部导入相册，成功一个删一个 */
+  private async importSandbox(): Promise<void> {
+    if (this.importing) return;
+    this.importing = true;
+    const dir = this.sandboxDir();
+    let ok = 0;
+    let fail = 0;
+    try {
+      const names = fs.listFileSync(dir);
+      for (let i = 0; i < names.length; i++) {
+        const n = names[i];
+        const path = `${dir}/${n}`;
+        const isVideo = /\.(mov|mp4|avi)$/i.test(n);
+        if (await this.saveToGallery(path, isVideo)) {
+          ok++;
+          try { fs.unlinkSync(path); } catch (e) { }
+        } else {
+          fail++;
+        }
+      }
+    } catch (err) {
+      this.appendLog('导入相册异常：' + this.errText(err));
+    }
+    this.importing = false;
+    this.countSandboxFiles();
+    promptAction.showToast({
+      message: fail > 0 ? `存入 ${ok} 个，失败 ${fail} 个` : `已存入相册 ${ok} 个`,
+      duration: 4000
+    });
+  }
+
   private async saveToGallery(filePath: string, isVideo: boolean): Promise<boolean> {
     try {
       const ctx = getContext(this) as common.UIAbilityContext;
@@ -1020,6 +1073,40 @@ struct Index {
         .borderRadius(24)
         .margin({ top: 36 })
         .onClick(() => this.doConnect())
+
+      if (this.sandboxPending > 0) {
+        Column() {
+          Text(`应用目录还有 ${this.sandboxPending} 个文件没进相册`)
+            .fontSize(12)
+            .fontColor(this.c().text)
+          // 安全控件不支持 margin，外面套一层 Row 来控制间距
+          Row() {
+            SaveButton({
+              icon: SaveIconStyle.FULL_FILLED,
+              text: SaveDescription.SAVE,
+              buttonType: ButtonType.Capsule
+            })
+              .fontSize(12.5)
+              .fontColor(Color.White)
+              .backgroundColor(this.c().accent)
+              .width(120)
+              .height(34)
+              .onClick((event: ClickEvent, result: SaveButtonOnClickResult) => {
+                if (result !== SaveButtonOnClickResult.SUCCESS) {
+                  promptAction.showToast({ message: '未获得相册写入授权' });
+                  return;
+                }
+                this.importSandbox();
+              })
+          }
+          .margin({ top: 8 })
+        }
+        .padding({ left: 18, right: 18, top: 14, bottom: 14 })
+        .borderRadius(16)
+        .backgroundColor(this.c().glass)
+        .border({ width: 0.5, color: this.c().glassBorder })
+        .margin({ bottom: 18 })
+      }
 
       Blank()
 
