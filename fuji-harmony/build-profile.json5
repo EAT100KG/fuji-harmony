@@ -7,11 +7,11 @@
         "material": {
           "certpath": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.cer",
           "keyAlias": "debugKey",
-          "keyPassword": "0000001B30C730CEC5D39719DAF1D1CF6D07F44B7056B22DCA6C8F9F6806D7DB7DA118AED97CD9295A6635",
+          "keyPassword": "0000001BFAE031D123E89AFCA3CA87108B17A1339C2F78E0240A1EC49AD28BA0C03F9B264698BEEA98697F",
           "profile": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.p7b",
           "signAlg": "SHA256withECDSA",
           "storeFile": "/Users/inact/.ohos/config/default_fuji-harmony_BFYyv75SidlZS2EGNHX5MAQemP-7SBVF-OQNtiVYauw=.p12",
-          "storePassword": "0000001B5D6BF1F796A133ECBC9758C94F8FD88A02D6F9672A77CDAB17F1589A29B48F639A5947C68544AB"
+          "storePassword": "0000001B5473E03604B9E8878AB84EEECF8C9543AF8F380E11EB571ABC87B8E43BE377B36E8A7042B30BA1"
         }
       }
     ],
