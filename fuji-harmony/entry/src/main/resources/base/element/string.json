@@ -2,15 +2,15 @@
   "string": [
     {
       "name": "module_desc",
-      "value": "富士相机 USB 传图"
+      "value": "Fconnect 富士相机传图"
     },
     {
       "name": "EntryAbility_desc",
-      "value": "富士相机 USB 传图"
+      "value": "Fconnect 富士相机传图"
     },
     {
       "name": "EntryAbility_label",
-      "value": "富士传图"
+      "value": "Fconnect"
     },
     {
       "name": "reason_internet",
