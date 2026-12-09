@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Fconnect 隐私政策</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #F5F7FC;
+    --panel: #FFFFFF;
+    --line: rgba(16, 24, 48, .09);
+    --text: #17171C;
+    --dim: #71717D;
+    --accent: #3B6FF6;
+    --ok: #2F9E6B;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #0E0E12;
+      --panel: #1C1C23;
+      --line: rgba(255, 255, 255, .08);
+      --text: #F2F2F6;
+      --dim: #8B8B96;
+      --accent: #7C9CFF;
+      --ok: #4FBF8B;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 15px/1.8 -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC",
+          "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: radial-gradient(120% 40% at 50% -10%, rgba(79,140,255,.22), transparent 68%), var(--bg);
+  }
+  .wrap { max-width: 760px; margin: 0 auto; padding: 56px 22px 80px; }
+  header { margin-bottom: 34px; }
+  h1 { margin: 0 0 8px; font-size: 27px; letter-spacing: -.4px; font-weight: 650; }
+  .meta { color: var(--dim); font-size: 13px; }
+  .card {
+    background: var(--panel);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    padding: 26px 26px 10px;
+    margin-bottom: 16px;
+  }
+  h2 {
+    margin: 30px 0 10px;
+    font-size: 16.5px;
+    font-weight: 620;
+  }
+  h2:first-child { margin-top: 4px; }
+  p { margin: 0 0 14px; }
+  ul { margin: 0 0 16px; padding-left: 20px; }
+  li { margin-bottom: 7px; }
+  strong { font-weight: 600; }
+  .hl {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 16px 18px;
+    border-radius: 12px;
+    background: color-mix(in srgb, var(--ok) 9%, transparent);
+    border: 1px solid color-mix(in srgb, var(--ok) 26%, var(--line));
+    margin-bottom: 26px;
+    font-size: 14.5px;
+  }
+  .hl svg { flex: none; margin-top: 3px; color: var(--ok); }
+  table {
+    width: 100%;
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: 14px;
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    overflow: hidden;
+    margin-bottom: 18px;
+  }
+  th, td { text-align: left; padding: 12px 15px; border-bottom: 1px solid var(--line); }
+  th { background: rgba(59,111,246,.07); font-weight: 600; font-size: 13px; }
+  tr:last-child td { border-bottom: 0; }
+  td:first-child { color: var(--dim); white-space: nowrap; }
+  code {
+    font: 12.5px ui-monospace, SFMono-Regular, Menlo, monospace;
+    background: rgba(59,111,246,.09);
+    padding: 2px 6px;
+    border-radius: 5px;
+  }
+  footer {
+    margin-top: 40px;
+    padding-top: 20px;
+    border-top: 1px solid var(--line);
+    color: var(--dim);
+    font-size: 12.5px;
+  }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <h1>Fconnect 隐私政策</h1>
+    <div class="meta">生效日期：2026 年 12 月 9 日 · 版本 1.0</div>
+  </header>
+
+  <div class="hl">
+    <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+         stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M12 3 5 6v6c0 4.2 3 7.4 7 9 4-1.6 7-4.8 7-9V6l-7-3Z"/>
+      <path d="M9.2 12.2 11.4 14.4 15 10.6"/>
+    </svg>
+    <div>
+      <strong>一句话概括：Fconnect 不收集任何个人信息。</strong>
+      所有照片与相机设置都在你的手机本地处理，应用不联网、不上传、不统计。
+    </div>
+  </div>
+
+  <div class="card">
+
+    <h2>一、我们收集哪些信息</h2>
+    <p><strong>不收集任何信息。</strong></p>
+    <p>
+      Fconnect 没有接入任何统计、广告、崩溃上报或第三方 SDK。应用未申请网络权限，
+      从系统层面就不具备访问互联网的能力，因此不存在「上传到服务器」的可能。
+    </p>
+    <p>我们不收集、不存储、不传输以下任何内容：</p>
+    <ul>
+      <li>你的姓名、手机号、邮箱等身份信息</li>
+      <li>设备标识符、位置信息</li>
+      <li>你拍摄的照片内容、文件名、拍摄参数</li>
+      <li>应用使用行为、点击记录</li>
+    </ul>
+
+    <h2>二、应用需要哪些系统能力</h2>
+    <p>Fconnect 只使用以下两项系统能力，都在你的设备本地完成，不涉及数据外传：</p>
+
+    <table>
+      <thead>
+        <tr><th>能力</th><th>用途</th><th>数据去向</th></tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td>USB 设备访问</td>
+          <td>与通过数据线连接的相机通信，读取存储卡中的照片列表与文件</td>
+          <td>仅在本机内存中处理</td>
+        </tr>
+        <tr>
+          <td>写入相册</td>
+          <td>你主动点击「保存」时，把选中的照片写入系统相册</td>
+          <td>你的手机相册</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <p>
+      写入相册需要你在点击「保存」时通过系统弹窗明确授权，每次授权仅对当次操作有效。
+      你不点这个按钮，应用不会写入任何文件。
+    </p>
+
+    <h2>三、照片如何处理</h2>
+    <ul>
+      <li>照片通过数据线从相机读入手机内存，用于显示缩略图和大图预览</li>
+      <li>你选择导出时，文件先写入应用的私有目录，再导入系统相册，随后删除私有目录中的副本</li>
+      <li>整个过程不经过任何服务器，也不产生网络流量</li>
+    </ul>
+
+    <h2>四、相机设置（胶片模拟配方）</h2>
+    <p>
+      读取和写入配方是通过 USB 直接与相机通信完成的，参数只存在于相机和你粘贴的文本中。
+      应用不会保存你的配方，也不会把它们发送到任何地方。
+    </p>
+
+    <h2>五、第三方服务</h2>
+    <p>
+      本应用不集成任何第三方 SDK，包括但不限于统计分析、广告投放、推送、社交分享、地图、
+      支付服务。因此不存在向第三方共享数据的情况。
+    </p>
+
+    <h2>六、数据存储与删除</h2>
+    <p>
+      由于我们不收集任何数据，也就不存在服务器端的数据存储与删除问题。
+      你在手机上产生的文件（相册中的照片、应用私有目录的临时文件）完全由你掌控：
+    </p>
+    <ul>
+      <li>相册中的照片：在系统图库中自行删除</li>
+      <li>应用私有目录：卸载应用即全部清除</li>
+    </ul>
+
+    <h2>七、未成年人保护</h2>
+    <p>
+      本应用不收集任何用户信息，也不包含任何社交、支付或内容推荐功能，
+      未成年人可以安全使用。
+    </p>
+
+    <h2>八、政策更新</h2>
+    <p>
+      如果未来版本引入需要收集数据的功能（例如云端配方同步），我们会在更新前修改本政策，
+      并在应用内明确提示，由你决定是否使用该功能。继续使用旧版本不受影响。
+    </p>
+
+    <h2>九、联系我们</h2>
+    <p>
+      对本政策有任何疑问，可以通过应用市场页面上的开发者联系方式与我们沟通，
+      或在开源仓库提交 issue：
+      <a href="https://github.com/EAT100KG/fuji-harmony/issues">github.com/EAT100KG/fuji-harmony</a>
+    </p>
+
+  </div>
+
+  <footer>
+    Fconnect · 富士相机 USB 传图工具<br>
+    本应用为第三方工具，与富士胶片株式会社无隶属关系。
+  </footer>
+
+</div>
+</body>
+</html>
